@@ -14,7 +14,15 @@ HabitLens is a heat-map widget for iPhone and Mac that shows how you use your Ma
 
 ## Download
 
-There is no download yet. HabitLens is built from source for now (see below). The five apps it reads from are on GitHub, and each one sends its counts as of these versions: TextLens 1.2.7, PasteLens 1.3.4, SnagAnything 1.4.0, ToolHUD 2.2.3 and AIAutoComplete 1.2.0.
+### [⬇ Download HabitLens for Mac](https://github.com/smanke-org/HabitLens/releases/latest/download/HabitLens.dmg)
+
+1. Open `HabitLens.dmg` and drag HabitLens onto Applications.
+2. Open HabitLens. It needs macOS 14 or later and your iCloud account.
+3. To add the widget, Control-click the desktop, choose Edit Widgets, and search for HabitLens.
+
+The iPhone app isn't in the App Store yet; build it from source (see below).
+
+HabitLens shows counts from these apps, as of these versions: TextLens 1.2.7, PasteLens 1.3.4, SnagAnything 1.4.0, ToolHUD 2.2.3 and AIAutoComplete 1.2.0.
 
 ## Features
 
