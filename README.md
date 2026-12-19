@@ -26,6 +26,10 @@ HabitLens shows counts from these apps, as of these versions: TextLens 1.2.7, Pa
 
 ## Features
 
+<p><img src="docs/images/app.jpg" width="300" alt="HabitLens on iPhone: streak, a year of days as a heat map, and the weekly rhythm"> <img src="docs/images/home-widget.jpg" width="300" alt="The HabitLens widget on the iPhone Home Screen"></p>
+
+<sub>Shown with sample data.</sub>
+
 - **Heat-map widgets** for the iPhone Home Screen and the Mac desktop in small, medium and large sizes, plus iPhone Lock Screen widgets.
 - **One app or all of them, one Mac or all of them:** choose an app and a Mac in the widget or the app, or see everything added up.
 - **Private by design:** only the numbers per day and each Mac's name go to your own iCloud, in encrypted fields. What you pasted, captured or typed never leaves the Mac.
