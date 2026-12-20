@@ -19,6 +19,8 @@ enum HabitStore {
     }
 
     static func load() -> HabitSnapshot {
+        // Screenshots for the website and README: `--sample` shows the sample data.
+        if CommandLine.arguments.contains("--sample") { return SampleData.snapshot() }
         if let url = snapshotURL, let data = try? Data(contentsOf: url),
            let snap = try? JSONDecoder.habit.decode(HabitSnapshot.self, from: data) {
             TimeInFront.register(snap.devices)
@@ -127,6 +129,9 @@ enum SampleData {
         case .toolHUD: 22
         case .aiAutoComplete: 420
         case .jumpFolder: 14
+        case .m3Distance: 6000
+        case .m3Clicks: 1800
+        case .m3Keystrokes: 9000
         case .scrivener: 900
         case .chrome: 120
         case .safari: 60
@@ -147,7 +152,9 @@ enum SampleData {
         }
         // Apps "arrive" at different times, so the year shows growth.
         let age = Int(Date.now.timeIntervalSinceReferenceDate / 86_400) - dayNumber
-        let arrival = [400, 380, 260, 330, 150, 60, 400, 400, 400, 400, 400, 400, 200, 120, 300, 300, 400, 400, 400, 400, 400, 400][appIndex]
+        // By position in HabitApp.known; an app past the end has been there all year.
+        let arrivals = [400, 380, 260, 330, 150, 60, 400, 400, 400, 400, 400, 400, 400, 400, 400, 200, 120, 300, 300, 400, 400, 400, 400, 400, 400]
+        let arrival = appIndex < arrivals.count ? arrivals[appIndex] : 400
         if age > arrival { return 0 }
         let n = base * macFactor * (0.35 + 1.3 * rng.next())
         return Int(n.rounded())

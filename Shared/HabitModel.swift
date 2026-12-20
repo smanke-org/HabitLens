@@ -16,6 +16,10 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
     static let toolHUD = HabitApp(rawValue: "toolHUD")
     static let aiAutoComplete = HabitApp(rawValue: "aiAutoComplete")
     static let jumpFolder = HabitApp(rawValue: "jumpFolder")
+    /// M3 Tracker: how far the pointer moved (feet), clicks and keystrokes per day.
+    static let m3Distance = HabitApp(rawValue: "m3Distance")
+    static let m3Clicks = HabitApp(rawValue: "m3Clicks")
+    static let m3Keystrokes = HabitApp(rawValue: "m3Keystrokes")
     /// Apps that can't publish: HabitLens for Mac measures them itself from their own files.
     static let scrivener = HabitApp(rawValue: "scrivener")
     static let chrome = HabitApp(rawValue: "chrome")
@@ -40,7 +44,7 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
     static let chromeSites = HabitApp(rawValue: "chromeSites")
     static let safariSites = HabitApp(rawValue: "safariSites")
 
-    static let known: [HabitApp] = [.pasteLens, .snagAnything, .textLens, .toolHUD, .aiAutoComplete, .jumpFolder,
+    static let known: [HabitApp] = [.pasteLens, .snagAnything, .textLens, .toolHUD, .aiAutoComplete, .jumpFolder, .m3Distance, .m3Clicks, .m3Keystrokes,
                                     .scrivener, .chrome, .chromeSites, .safari, .safariSites, .messages, .cotypist, .fluidVoice, .zoom, .teams, .audible, .audibleBooks, .steps, .calendar, .photos, .reminders]
 
     /// The known apps, then every picked app HabitLens has heard of, by name.
@@ -110,6 +114,9 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
         case .toolHUD: "ToolHUD"
         case .aiAutoComplete: "AIAutoComplete"
         case .jumpFolder: "JumpFolder"
+        case .m3Distance: "M3 mouse distance"
+        case .m3Clicks: "M3 clicks"
+        case .m3Keystrokes: "M3 keystrokes"
         case .scrivener: "Scrivener"
         case .chrome: "Chrome"
         case .safari: "Safari"
@@ -140,6 +147,9 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
         case .toolHUD: "launches"
         case .aiAutoComplete: "words"
         case .jumpFolder: "jumps"
+        case .m3Distance: "feet moved"
+        case .m3Clicks: "clicks"
+        case .m3Keystrokes: "keystrokes"
         case .scrivener: "words written"
         case .chrome, .safari: "pages"
         case .messages: "messages sent"
@@ -165,6 +175,9 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
         case .toolHUD: "circle.hexagongrid"
         case .aiAutoComplete: "text.cursor"
         case .jumpFolder: "folder"
+        case .m3Distance: "computermouse"
+        case .m3Clicks: "cursorarrow.click"
+        case .m3Keystrokes: "keyboard"
         case .scrivener: "book.pages"
         case .chrome: "globe"
         case .safari: "safari"
@@ -193,6 +206,9 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
         case .toolHUD: Color(red: 0.66, green: 0.42, blue: 0.95)
         case .aiAutoComplete: Color(red: 0.98, green: 0.74, blue: 0.20)
         case .jumpFolder: Color(red: 0.40, green: 0.65, blue: 0.95)
+        case .m3Distance: Color(red: 0.96, green: 0.50, blue: 0.13)
+        case .m3Clicks: Color(red: 0.78, green: 0.36, blue: 0.10)
+        case .m3Keystrokes: Color(red: 0.55, green: 0.45, blue: 0.85)
         case .scrivener: Color(red: 0.85, green: 0.30, blue: 0.45)
         case .chrome: Color(red: 0.26, green: 0.52, blue: 0.96)
         case .safari: Color(red: 0.18, green: 0.75, blue: 0.85)

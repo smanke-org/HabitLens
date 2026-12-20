@@ -25,6 +25,12 @@ enum Agent {
     static func run() {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
+        started = Date()
+        // macOS still sees the agent as HabitLens being open, so opening HabitLens from
+        // Finder, the Dock or Spotlight only reaches this process (1.0.3 showed nothing).
+        // Pass those on to a new window app. The handlers go in once the app has finished
+        // launching: NSApplication puts in its own then, replacing any set before.
+        DispatchQueue.main.async { installOpenHandlers() }
         Diagnostics.note("agent \(AppInfo.displayVersion) started from \(Bundle.main.bundlePath)")
         MeasuredApps.shared.start()
         FrontTimeTracker.shared.start()
@@ -33,6 +39,40 @@ enum Agent {
             Task { @MainActor in check() }
         }
         app.run()
+    }
+
+    nonisolated(unsafe) private static var started = Date.distantPast
+    private static let opener = Opener()
+
+    private static func installOpenHandlers() {
+        let events = NSAppleEventManager.shared()
+        let core = AEEventClass(kCoreEventClass)
+        for id in [kAEOpenApplication, kAEReopenApplication, kAEOpenDocuments] {
+            events.setEventHandler(opener, andSelector: #selector(Opener.open(_:reply:)), forEventClass: core, andEventID: AEEventID(id))
+        }
+        events.setEventHandler(opener, andSelector: #selector(Opener.open(_:reply:)),
+                               forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
+    }
+
+    final class Opener: NSObject {
+        @MainActor @objc func open(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+            // An open event as launchd starts the agent at login isn't someone opening
+            // HabitLens: ignore it, so login doesn't open a window.
+            if event.eventID == AEEventID(kAEOpenApplication), Date().timeIntervalSince(Agent.started) < 10 { return }
+            let me = ProcessInfo.processInfo.processIdentifier
+            if let window = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+                .first(where: { $0.processIdentifier != me && !$0.isTerminated && !Agent.isAgentProcess($0.processIdentifier) }) {
+                window.activate()
+                return
+            }
+            Diagnostics.note("agent: passing an open request to a new HabitLens window app")
+            let config = NSWorkspace.OpenConfiguration()
+            config.createsNewApplicationInstance = true
+            config.activates = true
+            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, error in
+                if let error { Diagnostics.note("agent: couldn't open the window app: \(error.localizedDescription)") }
+            }
+        }
     }
 
     /// Picks up settings from the window app, and quits after an update so launchd starts
