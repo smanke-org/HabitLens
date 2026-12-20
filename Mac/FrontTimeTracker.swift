@@ -29,7 +29,13 @@ final class FrontTimeTracker {
     private var timer: Timer?
     private var sinceSave: Double = 0
     static let tick: Double = 15
-    static let idleLimit: Double = 120
+    static let idleLimit: Double = {
+        #if DEBUG
+        // Tests run while nobody is at the Mac: HABITLENS_IDLE_LIMIT stretches the limit.
+        if let v = ProcessInfo.processInfo.environment["HABITLENS_IDLE_LIMIT"].flatMap(Double.init) { return v }
+        #endif
+        return 120
+    }()
 
     private init() {
         if let data = defaults.data(forKey: "frontTime.apps"), let list = try? JSONDecoder().decode([Tracked].self, from: data) { apps = list }
@@ -80,6 +86,7 @@ final class FrontTimeTracker {
     func setMeeting(_ app: HabitApp, on: Bool) {
         defaults.set(on, forKey: Self.meetingKey(app))
         if !on {
+            reloadFromDefaults()
             meetingSeconds[app.rawValue] = nil
             save()
             MeasuredApps.shared.deleteRecord(app)
@@ -118,32 +125,33 @@ final class FrontTimeTracker {
         return out
     }
 
-    private func sampleMeetings() {
-        let on = HabitApp.known.filter { $0.isMeeting && meetingOn($0) }
-        guard !on.isEmpty else { return }
-        let live = Self.processesUsingMicrophone()
-        for app in on where live.contains(where: { id in (Self.meetingPrefixes[app] ?? []).contains { id.hasPrefix($0) } }) {
-            meetingSeconds[app.rawValue, default: [:]][DayKey.key(.now), default: 0] += Self.tick
-            sinceSave += Self.tick
-        }
-    }
-
+    /// Every 15 seconds: adds the tick to the app in front and to meetings in progress, and
+    /// saves at once. The window app and the agent share these numbers, so each tick reads
+    /// what's saved, adds to it and writes it back; nothing is held unsaved in memory.
     private func sample() {
-        sampleMeetings()
-        if sinceSave >= 60 {
-            sinceSave = 0
-            save()
-            Task { await publishAll() }
+        reloadFromDefaults()
+        guard CountingMode.shared.countsHere else { return }
+        var changed = false
+        let today = DayKey.key(.now)
+        let on = HabitApp.known.filter { $0.isMeeting && meetingOn($0) }
+        if !on.isEmpty {
+            let live = Self.processesUsingMicrophone()
+            for app in on where live.contains(where: { id in (Self.meetingPrefixes[app] ?? []).contains { id.hasPrefix($0) } }) {
+                meetingSeconds[app.rawValue, default: [:]][today, default: 0] += Self.tick
+                changed = true
+            }
         }
-        guard let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-              apps.contains(where: { $0.bundleID == front }) else { return }
-        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
-        guard idle < Self.idleLimit else { return }
-        seconds[front, default: [:]][DayKey.key(.now), default: 0] += Self.tick
+        if let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+           apps.contains(where: { $0.bundleID == front }),
+           CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) < Self.idleLimit {
+            seconds[front, default: [:]][today, default: 0] += Self.tick
+            changed = true
+        }
+        guard changed else { return }
+        save()
         sinceSave += Self.tick
         if sinceSave >= 60 {
             sinceSave = 0
-            save()
             Task { await publishAll() }   // MeasuredApps skips it if the minutes didn't change
         }
     }
@@ -151,7 +159,18 @@ final class FrontTimeTracker {
     private func save() {
         defaults.set(seconds, forKey: "frontTime.seconds")
         defaults.set(meetingSeconds, forKey: "meeting.seconds")
+    }
+
+    /// The app list is changed only in the window app (Settings › Apps); the counts by
+    /// whichever process counts. Both are read back before each sample.
+    private func saveApps() {
         defaults.set(try? JSONEncoder().encode(apps), forKey: "frontTime.apps")
+    }
+
+    private func reloadFromDefaults() {
+        if let data = defaults.data(forKey: "frontTime.apps"), let list = try? JSONDecoder().decode([Tracked].self, from: data) { apps = list }
+        seconds = defaults.dictionary(forKey: "frontTime.seconds") as? [String: [String: Double]] ?? seconds
+        meetingSeconds = defaults.dictionary(forKey: "meeting.seconds") as? [String: [String: Double]] ?? meetingSeconds
     }
 
     private func publishAll() async {
@@ -183,12 +202,14 @@ final class FrontTimeTracker {
             TimeInFront.register(app.key.rawValue, name: name)
         }
         apps.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        save()
+        saveApps()
     }
 
     func remove(_ app: Tracked) {
+        reloadFromDefaults()
         apps.removeAll { $0 == app }
         seconds[app.bundleID] = nil
+        saveApps()
         save()
         MeasuredApps.shared.deleteRecord(app.key)
     }

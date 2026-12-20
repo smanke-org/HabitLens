@@ -15,7 +15,7 @@ struct PhoneSourcesView: View {
                 } header: {
                     Text("On this iPhone")
                 } footer: {
-                    Text("Past days fill in right away. Only the number per day goes to your iCloud: never what's in a photo, event or reminder.")
+                    Text("Past days fill in right away, and HabitLens catches up each time you open it, so it never needs to stay open. Only the number per day goes to your iCloud: never what's in a photo, event or reminder.")
                 }
 
                 Section {
@@ -94,7 +94,7 @@ struct PhoneSourcesView: View {
 
     private func hint(_ app: HabitApp) -> String {
         switch app {
-        case .steps: "Steps per day, from Health."
+        case .steps: "Steps per day, from Health. Steps stay on this iPhone: health data never goes to iCloud, so they don't show on your Mac."
         case .calendar: "Timed events per day, from all your calendars."
         case .photos: "Photos and videos you take, not screenshots."
         case .reminders: "Reminders you complete."

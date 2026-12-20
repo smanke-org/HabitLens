@@ -7,7 +7,7 @@ One heatmap of how much you use your own tools, on the iPhone Home and Lock Scre
 - Each day's cell is tinted by the app used most that day; brightness = total.
 - Streak (current + best), today vs. daily average, weekly rhythm strip.
 - Estimated time saved (per-app minutes-per-action factors, editable in the app).
-- Widget options: all apps or one app; All Macs or one Mac.
+- Widget options: all apps or one app; All devices or one device.
 - Lock Screen: ring of today vs. average. Tap a day → the companion app's breakdown for that day.
 
 ## Data path (CloudKit)

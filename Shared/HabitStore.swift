@@ -37,6 +37,27 @@ enum HabitStore {
         }
     }
 
+    // MARK: - Counts that stay on this device
+
+    private static let localKey = "local.devices"
+
+    /// Counts kept on this device only (Health steps), added to every snapshot it shows.
+    static func localDevices() -> [DeviceCounts] {
+        guard let data = defaults.data(forKey: localKey) else { return [] }
+        return (try? JSONDecoder.habit.decode([DeviceCounts].self, from: data)) ?? []
+    }
+
+    static func saveLocal(_ counts: DeviceCounts) {
+        var all = localDevices().filter { $0.app != counts.app }
+        all.append(counts)
+        defaults.set(try? JSONEncoder.habit.encode(all), forKey: localKey)
+    }
+
+    static func removeLocal(_ app: HabitApp) {
+        let all = localDevices().filter { $0.app != app }
+        defaults.set(try? JSONEncoder.habit.encode(all), forKey: localKey)
+    }
+
     static func clear() {
         if let url = snapshotURL { try? FileManager.default.removeItem(at: url) }
     }
@@ -114,6 +135,8 @@ enum SampleData {
         case .fluidVoice: 250
         case .zoom: 40
         case .teams: 60
+        case .audible: 45
+        case .audibleBooks: 0
         case .steps: 7000
         case .calendar: 4
         case .photos: 6
@@ -124,7 +147,7 @@ enum SampleData {
         }
         // Apps "arrive" at different times, so the year shows growth.
         let age = Int(Date.now.timeIntervalSinceReferenceDate / 86_400) - dayNumber
-        let arrival = [400, 380, 260, 330, 150, 60, 400, 400, 400, 400, 400, 400, 200, 120, 300, 300, 400, 400, 400, 400][appIndex]
+        let arrival = [400, 380, 260, 330, 150, 60, 400, 400, 400, 400, 400, 400, 200, 120, 300, 300, 400, 400, 400, 400, 400, 400][appIndex]
         if age > arrival { return 0 }
         let n = base * macFactor * (0.35 + 1.3 * rng.next())
         return Int(n.rounded())

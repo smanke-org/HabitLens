@@ -10,7 +10,8 @@ import UIKit
 /// reminders completed, and anything logged with the "Log to HabitLens" Shortcuts action.
 ///
 /// Each is published like a Mac app's counts, with the iPhone as the "device", so the widgets
-/// and the Mac show them too. Only numbers per day leave the phone: never what a photo
+/// and the Mac show them too. Steps are the exception: Apple doesn't allow health data in
+/// iCloud, so they're kept in the App Group and shown on this iPhone only. Only numbers per day leave the phone: never what a photo
 /// shows, what an event is called or which reminder it was.
 @Observable
 @MainActor
@@ -49,7 +50,7 @@ final class PhoneSources {
         defaults.set(false, forKey: "phone.\(app.rawValue)")
         status[app] = nil
         lastSent[app] = nil
-        delete(app)
+        if app.staysOnDevice { HabitStore.removeLocal(app) } else { delete(app) }
     }
 
     struct AccessError: LocalizedError {
@@ -214,6 +215,16 @@ final class PhoneSources {
     private var database: CKDatabase { CKContainer(identifier: HabitRecord.containerID).privateCloudDatabase }
 
     private func publish(_ app: HabitApp, days all: [String: Int], appName: String? = nil) async {
+        if app.staysOnDevice {
+            HabitStore.saveLocal(DeviceCounts(app: app, deviceID: Self.deviceID, deviceName: Self.deviceName,
+                                              updated: .now, days: HabitRecord.trimmed(all)))
+            // Earlier versions sent steps to iCloud: take that record down once.
+            if !defaults.bool(forKey: "phone.removedCloud.\(app.rawValue)") {
+                delete(app)
+                defaults.set(true, forKey: "phone.removedCloud.\(app.rawValue)")
+            }
+            return
+        }
         guard HabitCloud.isEnabled else { return }
         let days = HabitRecord.trimmed(all)
         guard days != lastSent[app] else { return }

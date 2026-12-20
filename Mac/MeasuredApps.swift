@@ -53,6 +53,11 @@ final class MeasuredApps {
 
     /// Settings sync wrote another Mac's choices: a browser that changed between pages and
     /// websites drops the record it sent under the old key and counts again.
+    /// Reads the chosen files again (the agent does, after the window app changes them).
+    func reloadLocations() {
+        for app in HabitApp.known where app.isMeasured && !app.isSitesCount && !app.isMeeting { locations[app] = resolve(app) }
+    }
+
     func reloadSyncedChoices() {
         for app in Self.browsers {
             let now = countsSites(app)

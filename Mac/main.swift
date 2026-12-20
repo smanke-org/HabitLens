@@ -17,6 +17,11 @@ if CommandLine.arguments.contains("--dump") {
     dispatchMain()
 }
 
+// `HabitLens --agent`: the background agent launchd starts (Mac/Agent.swift).
+if CommandLine.arguments.contains("--agent") {
+    MainActor.assumeIsolated { Agent.run() }
+}
+
 // Everything else (including `--snapshot`, see Snapshot.swift) starts in AppDelegate.
 MainActor.assumeIsolated {
     let app = NSApplication.shared

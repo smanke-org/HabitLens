@@ -115,13 +115,17 @@ struct HabitWidgetContent: View {
                 if data.app == nil {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Last 7 days").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                        ForEach(topApps, id: \.0) { app, n in
+                        ForEach(topApps.prefix(Self.listedApps), id: \.0) { app, n in
                             HStack(spacing: 4) {
                                 Circle().fill(app.color).frame(width: 6, height: 6)
                                 Text(app.name).font(.caption2).lineLimit(1)
                                 Spacer(minLength: 0)
-                                Text("\(Format.count(n)) \(app.unit)").font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                                Text("\(Format.count(n)) \(app.unit)").font(.caption2).foregroundStyle(.secondary)
+                                    .monospacedDigit().lineLimit(1)
                             }
+                        }
+                        if topApps.count > Self.listedApps {
+                            Text("+ \(topApps.count - Self.listedApps) more apps").font(.caption2).foregroundStyle(.tertiary)
                         }
                     }
                 } else {
@@ -196,8 +200,16 @@ struct HabitWidgetContent: View {
         }
     }
 
+    /// How many apps the large widget lists: as many as fit beside the weekly rhythm.
+    static let listedApps = 4
+
+    /// The week's apps, busiest first. Apps count different things (a step vs. a capture),
+    /// so they're ranked by how far above their usual the week was, not by raw counts.
     private var topApps: [(HabitApp, Int)] {
-        data.days.appTotals(days: 7, today: data.date).sorted { $0.value > $1.value }.map { ($0.key, $0.value) }
+        let typical = data.days.typical
+        return data.days.appTotals(days: 7, today: data.date)
+            .sorted { Double($0.value) / (typical[$0.key] ?? 1) > Double($1.value) / (typical[$1.key] ?? 1) }
+            .map { ($0.key, $0.value) }
     }
 }
 

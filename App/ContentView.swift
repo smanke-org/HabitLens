@@ -16,6 +16,7 @@ struct ContentView: View {
                     if let day = model.selected { DayCard(date: day) }
                     rhythmCard
                     appsCard
+                    ChartsSection(snapshot: model.snapshot, deviceID: model.deviceID)
                     widgetsCard
                     if !model.status.isEmpty {
                         Text(model.status).font(.footnote).foregroundStyle(.secondary)
@@ -46,18 +47,18 @@ struct ContentView: View {
             Menu {
                 Picker("App", selection: Binding(get: { model.app }, set: { model.app = $0 })) {
                     Text("All apps").tag(HabitApp?.none)
-                    ForEach(HabitApp.allCases) { Label($0.name, systemImage: $0.symbol).tag(HabitApp?.some($0)) }
+                    ForEach(HabitApp.alphabetical) { Label($0.name, systemImage: $0.symbol).tag(HabitApp?.some($0)) }
                 }
             } label: {
                 FilterChip(text: model.app?.name ?? "All apps", color: model.app?.color)
             }
             Menu {
-                Picker("Mac", selection: Binding(get: { model.deviceID }, set: { model.deviceID = $0 })) {
-                    Text("All Macs").tag(String?.none)
+                Picker("Device", selection: Binding(get: { model.deviceID }, set: { model.deviceID = $0 })) {
+                    Text("All devices").tag(String?.none)
                     ForEach(model.snapshot.macs, id: \.id) { Text($0.name).tag(String?.some($0.id)) }
                 }
             } label: {
-                FilterChip(text: model.snapshot.macs.first { $0.id == model.deviceID }?.name ?? "All Macs", color: nil)
+                FilterChip(text: model.snapshot.macs.first { $0.id == model.deviceID }?.name ?? "All devices", color: nil)
             }
             Spacer()
             if model.snapshot.isSample {
@@ -119,7 +120,7 @@ struct ContentView: View {
     private var appsCard: some View {
         let totals = model.snapshot.days(deviceID: model.deviceID).appTotals(days: 30)
         return Card(title: "Last 30 days", trailing: nil) {
-            ForEach(HabitApp.allCases) { app in
+            ForEach(HabitApp.alphabetical) { app in
                 let n = totals[app] ?? 0
                 HStack {
                     Image(systemName: app.symbol).foregroundStyle(app.color).frame(width: 24)
@@ -133,7 +134,7 @@ struct ContentView: View {
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { model.app = model.app == app ? nil : app }
-                if app != HabitApp.allCases.last { Divider() }
+                if app != HabitApp.alphabetical.last { Divider() }
             }
         }
     }
@@ -292,7 +293,7 @@ struct SettingsView: View {
                 }
                 Section("Data") {
                     LabeledContent("Source", value: model.snapshot.isSample ? "Sample data" : "iCloud")
-                    LabeledContent("Macs", value: "\(model.snapshot.macs.count)")
+                    LabeledContent("Devices", value: "\(model.snapshot.macs.count)")
                     if !model.snapshot.isSample {
                         LabeledContent("Updated", value: model.snapshot.fetched.formatted(date: .abbreviated, time: .shortened))
                     }

@@ -5,6 +5,7 @@ struct AppsSettings: View {
     @Environment(AppModel.self) private var model
     private var measured: MeasuredApps { MeasuredApps.shared }
     private var tracker: FrontTimeTracker { FrontTimeTracker.shared }
+    private var audible: AudibleSource { AudibleSource.shared }
 
     var body: some View {
         Form {
@@ -15,7 +16,39 @@ struct AppsSettings: View {
             } header: {
                 Text("Apps with real counts")
             } footer: {
-                Text("These apps can't send their own counts, so HabitLens reads them here every 15 minutes while it's open. Only the number per day goes to your iCloud: never page addresses, messages or your writing.")
+                Text("These apps keep their own history, so HabitLens doesn't need to stay open: it reads them every 15 minutes while it runs and catches up on missed days whenever it opens. Only the number per day goes to your iCloud: never page addresses, messages or your writing.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: HabitApp.audible.symbol).foregroundStyle(HabitApp.audible.color).frame(width: 20)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(audible.signedIn ? "Audible\(audible.accountName.map { " (\($0))" } ?? "")" : "Audible")
+                        Group {
+                            if let error = audible.error {
+                                Text(error).foregroundStyle(.red)
+                            } else if audible.counting {
+                                Text("Counting…")
+                            } else if audible.signedIn {
+                                Text("\(audible.minutesToday) min listened today · \(audible.booksFinished) books finished · \(audible.daysOfHistory) days of history")
+                            } else {
+                                Text("Minutes you listen each day, and books you finish.")
+                            }
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    if audible.signedIn {
+                        Button("Sign Out") { audible.signOut() }
+                    } else {
+                        Button("Sign In…") { audible.showSignIn() }
+                    }
+                }
+            } header: {
+                Text("Audible")
+            } footer: {
+                Text("You sign in on Amazon's own page; HabitLens never sees your password. It asks Audible for your listening time and finished books every hour, through the service Audible's apps use. Amazon doesn't publish that service for other apps, so it may stop working if Amazon changes it.")
                     .foregroundStyle(.secondary)
             }
             Section {
@@ -34,7 +67,7 @@ struct AppsSettings: View {
             } header: {
                 Text("Meetings")
             } footer: {
-                Text("A meeting counts while the app is using your microphone, even when it isn't in front. Counting starts today. HabitLens never listens: it only checks whether the microphone is in use.")
+                Text("A meeting counts while the app is using your microphone, even when it isn't in front. HabitLens must be running to count meetings: choose how it keeps counting under Counting in General. Counting starts today. HabitLens never listens: it only checks whether the microphone is in use.")
                     .foregroundStyle(.secondary)
             }
             Section {
@@ -56,9 +89,9 @@ struct AppsSettings: View {
                 }
                 Button("Add App…") { tracker.choose() }
             } header: {
-                Label("Any other app: time in front only", systemImage: "clock")
+                Label("Any other app: time in front (not time open)", systemImage: "clock")
             } footer: {
-                Text("HabitLens can't see what you do in these apps, only how long each one is the app in front while you're at the Mac. They're counted in minutes and always show as \"min in front\" with a clock, never as work done. Counting starts today; past days aren't available.")
+                Text("HabitLens can't see what you do in these apps, only how long each one is the app in front while you're using the Mac. An app that's open behind other windows, or while you're away for 2 minutes or more, doesn't count. They're counted in minutes and always show as \"min in front\" with a clock, never as work done. Counting starts today; past days aren't available. These minutes only count while HabitLens or its background agent runs: see Counting in General.")
                     .foregroundStyle(.secondary)
             }
             if [HabitApp.safari, .messages].contains(where: { measured.isOn($0) || measured.status[$0]?.error != nil }) {

@@ -15,11 +15,12 @@ final class MainWindow: NSObject, NSWindowDelegate {
     func show() {
         if window == nil {
             let hosting = NSHostingController(rootView: MacContentView().environment(model))
-            // The content has a fixed width and its own height: the window follows it.
-            hosting.sizingOptions = [.preferredContentSize]
+            // The page scrolls; the window can be dragged bigger and remembers its size.
+            hosting.sizingOptions = [.minSize]
             let window = NSWindow(contentViewController: hosting)
             window.title = "HabitLens"
-            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.setContentSize(NSSize(width: 770, height: 860))
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.center()

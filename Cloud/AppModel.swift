@@ -40,7 +40,7 @@ final class AppModel {
         isRefreshing = true
         defer { isRefreshing = false }
         do {
-            let devices = try await HabitCloud.shared.fetchAll()
+            let devices = try await HabitCloud.shared.fetchAll() + HabitStore.localDevices()
             let snap = HabitSnapshot(devices: devices, fetched: .now, isSample: devices.isEmpty)
             snapshot = devices.isEmpty ? SampleData.snapshot() : snap
             if devices.isEmpty {
@@ -48,7 +48,7 @@ final class AppModel {
                 status = "No Mac has published counts yet. Showing sample data."
             } else {
                 HabitStore.save(snap)
-                status = "Updated \(Date.now.formatted(date: .omitted, time: .shortened)) from \(snap.macs.count) Mac\(snap.macs.count == 1 ? "" : "s")."
+                status = "Updated \(Date.now.formatted(date: .omitted, time: .shortened)) from \(snap.macs.count) device\(snap.macs.count == 1 ? "" : "s")."
             }
             WidgetCenter.shared.reloadAllTimelines()
             try? await HabitCloud.shared.subscribeIfNeeded()

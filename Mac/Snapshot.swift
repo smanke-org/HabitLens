@@ -1,3 +1,4 @@
+import SwiftUI
 import AppKit
 
 /// Snapshot mode, for checking the layout without capturing the screen. Each picture is drawn
@@ -17,7 +18,7 @@ enum Snapshot {
         var jobs: [(page: String, url: URL, appearances: [(String, NSAppearance.Name)])] = []
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             let dark = args.dropFirst(i + 2).first == "dark"
-            jobs = [("main", URL(fileURLWithPath: args[i + 1]), [(dark ? "dark" : "light", dark ? .darkAqua : .aqua)])]
+            jobs = [(args.contains("--full") ? "main-full" : "main", URL(fileURLWithPath: args[i + 1]), [(dark ? "dark" : "light", dark ? .darkAqua : .aqua)])]
         } else if let i = args.firstIndex(of: "--snapshot-pages"), i + 1 < args.count {
             let folder = URL(fileURLWithPath: args[i + 1], isDirectory: true)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -78,6 +79,17 @@ enum Snapshot {
 
     /// Shows a page and returns the window to draw once it has drawn.
     private static func render(_ page: String) async -> NSWindow? {
+        if page == "main-full" {
+            // The whole scrolling page, charts included, in one tall picture.
+            // A borderless window isn't held to the screen's height.
+            let host = NSHostingView(rootView: MacContentView().environment(MainWindow.shared.model))
+            let w = NSWindow(contentRect: NSRect(x: -4000, y: 0, width: 754, height: 2600), styleMask: [.borderless], backing: .buffered, defer: false)
+            w.contentView = host
+            w.orderFrontRegardless()
+            w.setFrame(NSRect(x: -4000, y: 0, width: 754, height: 2600), display: true)
+            try? await Task.sleep(for: .milliseconds(1500))
+            return w
+        }
         if page == "main" {
             MainWindow.shared.show()
             try? await Task.sleep(for: .milliseconds(600))

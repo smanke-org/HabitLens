@@ -5,6 +5,7 @@ import SwiftUI
 struct GeneralSettings: View {
     @Bindable var settings = AppSettings.shared
     let launchAtLogin: LaunchAtLogin
+    private var counting: CountingMode { CountingMode.shared }
 
     var body: some View {
         Form {
@@ -13,20 +14,32 @@ struct GeneralSettings: View {
                 Caption(AppAppearance.footer(appName: "HabitLens"))
             }
             Section {
-                Toggle("Open HabitLens at login", isOn: Binding(get: { launchAtLogin.isEnabled }, set: { launchAtLogin.set($0) }))
-                    .disabled(!LaunchAtLogin.isInstalled && !launchAtLogin.isEnabled)
-                    .help("Timed apps and meetings are only counted while HabitLens is open.")
-                if !LaunchAtLogin.isInstalled && !launchAtLogin.isEnabled {
-                    Caption("Only the copy of HabitLens in Applications can open at login.")
-                }
-                if launchAtLogin.needsApproval {
-                    HStack {
-                        Caption("Waiting for approval in Login Items.")
-                        Button("Open Login Items") { launchAtLogin.openLoginItemsSettings() }.controlSize(.small)
-                    }
-                }
                 Toggle("Ask before quitting", isOn: $settings.confirmQuit)
                     .help("Quitting HabitLens asks first, so a stray ⌘Q doesn't stop it counting timed apps and meetings.")
+            }
+            Section {
+                Picker("Keep counting", selection: Binding(get: { counting.mode }, set: { counting.set($0) })) {
+                    ForEach(CountingMode.Mode.allCases) { Text($0.name).tag($0) }
+                }
+                .pickerStyle(.radioGroup)
+                .disabled(!CountingMode.isInstalled && counting.mode == .whileOpen)
+                Caption(counting.mode.detail)
+                if counting.mode == .agent {
+                    Caption(counting.agentRunning ? "The background agent is running." : "The background agent isn't running yet.")
+                }
+                if !CountingMode.isInstalled && counting.mode == .whileOpen {
+                    Caption("Only the copy of HabitLens in Applications can count from login.")
+                }
+                if counting.needsApproval {
+                    HStack {
+                        Caption("Waiting for your approval in Login Items.")
+                        Button("Open Login Items") { counting.openLoginItemsSettings() }.controlSize(.small)
+                    }
+                }
+            } header: {
+                Text("Counting")
+            } footer: {
+                Caption("Apps with their own history (Scrivener, browsers, Messages, Audible…) catch up whenever HabitLens or the agent runs. Timed apps and meetings count only while one of them runs. Only one of these can be on, so nothing is counted twice.")
             }
             Section {
                 Toggle("Show in Dock", isOn: $settings.showInDock)
@@ -40,6 +53,6 @@ struct GeneralSettings: View {
             SyncUpdateSections()
         }
         .formStyle(.grouped)
-        .onAppear { launchAtLogin.refresh() }
+        .onAppear { counting.refresh() }
     }
 }

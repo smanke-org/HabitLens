@@ -31,7 +31,8 @@ targets:
           - CFBundleURLSchemes: [habitlens]
         HLCloudKitEnabled: true
         UIBackgroundModes: [remote-notification]
-        NSHealthShareUsageDescription: HabitLens counts your steps per day for its heat map. Only the number per day goes to your iCloud.
+        NSHealthShareUsageDescription: HabitLens counts your steps per day for its heat map. Your steps stay on this iPhone and never go to iCloud.
+        ITSAppUsesNonExemptEncryption: false
         NSCalendarsFullAccessUsageDescription: HabitLens counts how many timed events you have each day. It never reads what they're called.
         NSRemindersFullAccessUsageDescription: HabitLens counts how many reminders you complete each day. It never reads what they say.
         NSPhotoLibraryUsageDescription: HabitLens counts how many photos and videos you take each day. It never looks at them.
@@ -71,7 +72,14 @@ targets:
     type: application
     platform: macOS
     sources:
-      - Mac
+      - path: Mac
+        excludes: [LaunchAgents]
+      # The background agent's launchd plist (Mac/CountingMode.swift).
+      - path: Mac/LaunchAgents/com.smanke.HabitLensMac.agent.plist
+        buildPhase:
+          copyFiles:
+            destination: wrapper
+            subpath: Contents/Library/LaunchAgents
       - Cloud
       - Shared
       - path: Resources/AppIcon.icns

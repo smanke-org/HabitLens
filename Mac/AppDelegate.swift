@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         MeasuredApps.shared.start()
         FrontTimeTracker.shared.start()
+        AudibleSource.shared.start()
         Task { await model.refresh() }
 
         // An automatic update must not restart HabitLens while it's reading an app's files or
@@ -57,7 +58,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SettingsSync.shared.start()
         AutoUpdater.shared.start(newInstall: newInstall)
 
-        MainWindow.shared.show()
+        // Opened at login ("Open HabitLens at login, hidden"): count without a window.
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let atLogin = event?.eventID == kAEOpenApplication
+            && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+        if !atLogin { MainWindow.shared.show() }
+        // Notice the agent starting or stopping, so only one of the two counts.
+        Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
+            Task { @MainActor in CountingMode.shared.refresh() }
+        }
     }
 
     // MARK: Menus

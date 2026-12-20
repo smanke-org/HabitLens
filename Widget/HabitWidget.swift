@@ -10,10 +10,16 @@ struct AppOptions: DynamicOptionsProvider {
     static let allAppsID = "all"
 
     func results() async throws -> ItemCollection<String> {
-        ItemCollection {
-            ItemSection(items: [IntentItem<String>(Self.allAppsID, title: "All apps")]
-                + HabitApp.allCases.map { IntentItem<String>($0.rawValue, title: "\($0.name)") })
-        }
+        // Loading the snapshot also learns the names of timed apps and logged habits.
+        let snapshot = HabitStore.load()
+        let counted = Set(snapshot.devices.filter { !$0.days.isEmpty }.map(\.app))
+        let apps = HabitApp.alphabetical
+        let withCounts = apps.filter { counted.contains($0) }
+        let others = apps.filter { !counted.contains($0) }
+        func item(_ app: HabitApp) -> IntentItem<String> { IntentItem<String>(app.rawValue, title: "\(app.name)", subtitle: "\(app.unit)") }
+        var sections = [ItemSection(items: [IntentItem<String>(Self.allAppsID, title: "All apps")] + withCounts.map(item))]
+        if !others.isEmpty { sections.append(ItemSection("Not counted yet", items: others.map(item))) }
+        return ItemCollection(sections: sections)
     }
 
     func defaultResult() async -> String? { Self.allAppsID }
@@ -26,7 +32,7 @@ struct MacOptions: DynamicOptionsProvider {
 
     func results() async throws -> ItemCollection<String> {
         ItemCollection {
-            ItemSection(items: [IntentItem<String>(Self.allMacsID, title: "All Macs")]
+            ItemSection(items: [IntentItem<String>(Self.allMacsID, title: "All devices")]
                 + HabitStore.load().macs.map { IntentItem<String>($0.id, title: "\($0.name)") })
         }
     }
@@ -36,12 +42,12 @@ struct MacOptions: DynamicOptionsProvider {
 
 struct HabitConfiguration: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Habits"
-    static var description = IntentDescription("Choose which app and which Mac to show.")
+    static var description = IntentDescription("Choose which app and which device to show.")
 
     @Parameter(title: "App", optionsProvider: AppOptions())
     var app: String?
 
-    @Parameter(title: "Mac", optionsProvider: MacOptions())
+    @Parameter(title: "Device", optionsProvider: MacOptions())
     var mac: String?
 }
 

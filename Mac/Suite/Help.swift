@@ -48,14 +48,16 @@ enum Help {
     static var topics: [HelpTopic] { [
         HelpTopic(id: "getting-started", title: "Getting Started", symbol: "sparkles", blocks: [
             .text("HabitLens shows how you use your Mac apps, day by day, as a heat map: each square is a day, and the darker it is, the more you did. It brings together PasteLens, SnagAnything, TextLens, ToolHUD, AIAutoComplete and JumpFolder, which send their own counts, and the apps HabitLens measures itself (Settings › Apps)."),
-            .text("The window shows the widget in every size. Choose an app and a Mac at the top, or see everything added up. Refresh fetches the latest counts from iCloud; HabitLens also does that each time it opens."),
+            .text("The window shows the widget in every size. Choose an app and a device at the top, or see everything added up. Refresh fetches the latest counts from iCloud; HabitLens also does that each time it opens."),
+            .heading("Charts"),
+            .text("Below the widgets, each chart card picks its own chart: click its title for the type (where your days go, how your mix changed, every app at a glance, this year vs last year, your week per app, streaks, what goes together, and more) and the time range, and use the menu beside it for the app. Add Chart adds a card; Remove Chart is in the title menu."),
             .heading("Add the widget"),
-            .text("Right-click the desktop and choose Edit Widgets…, then search for HabitLens. Each widget can show all apps or one, and all Macs or one: right-click a widget and choose Edit to pick."),
+            .text("Right-click the desktop and choose Edit Widgets…, then search for HabitLens. Each widget can show all apps or one, and all devices or one: right-click a widget and choose Edit to pick."),
             .tip("\"Sample data\" at the top means no Mac has sent counts yet. Each app that sends counts has a \"Show in HabitLens on iPhone\" switch in its own Settings."),
         ]),
 
         HelpTopic(id: "apps", title: "Measuring More Apps", symbol: "square.grid.2x2", blocks: [
-            .text("Apps that can't send their own counts are measured by HabitLens for Mac, in Settings › Apps. It recounts them every 15 minutes while it's open."),
+            .text("Apps that can't send their own counts are measured by HabitLens for Mac, in Settings › Apps. It recounts them every 15 minutes while it runs, and apps with their own history catch up on missed days whenever it opens."),
             .heading("Apps with real counts"),
             .keys([
                 ("Scrivener", "Words written, from each project's writing history"),
@@ -65,10 +67,12 @@ enum Help {
                 ("FluidVoice", "Words you dictate"),
             ]),
             .text("Click Choose… and pick the app's folder (HabitLens opens at the right one) or, for Scrivener, your projects. Safari and Messages also need Full Disk Access: turn on HabitLens in System Settings › Privacy & Security › Full Disk Access."),
+            .heading("Audible"),
+            .text("Click Sign In… and sign in on Amazon's own page: HabitLens never sees your password. It reads the minutes you listen each day and the books you finish, with their history, every hour. Amazon doesn't publish this service for other apps, so it may stop working if Amazon changes it."),
             .heading("Meetings"),
             .text("Turn on Zoom or Microsoft Teams to count minutes in meetings: the minutes the app has your microphone open, even when it isn't in front. HabitLens never listens; it only checks whether the microphone is in use."),
             .heading("Any other app"),
-            .text("Add App… times any app you pick: the minutes it's the app in front while you're using the Mac. These always show as \"min in front\" with a clock, never as work done."),
+            .text("Add App… times any app you pick: the minutes it's the app in front while you're using the Mac. Time it spends open behind other windows doesn't count, and neither does time after 2 minutes away from the keyboard and mouse. These always show as \"min in front\" with a clock, never as work done."),
             .heading("Seconds saved per action"),
             .text("\"Time saved\" in the widget multiplies each app's counts by the seconds one action saves. Change them at the bottom of Settings › Apps."),
             .tip("Counting starts the day you turn an app on, except for the apps with their own history (Scrivener, the browsers, Messages, Cotypist and FluidVoice), which fill in past days too."),
@@ -81,7 +85,8 @@ enum Help {
 
         HelpTopic(id: "settings", title: "Settings and Updates", symbol: "gearshape", blocks: [
             .text("Settings › General has the appearance (System, Light or Dark), opening at login, asking before quitting, and whether HabitLens shows in the Dock, the menu bar, both or neither. With neither, open HabitLens again from Applications or Spotlight to get its window back."),
-            .text("Timed apps and meetings are only counted while HabitLens is open, so \"Open HabitLens at login\" and \"Ask before quitting\" keep it counting. Closing the window doesn't stop it."),
+            .heading("Counting"),
+            .text("Timed apps and meetings count only while something is running. Under Counting, choose one: only while HabitLens is open, open HabitLens at login without a window, or a background agent that counts from login even after you quit HabitLens. The agent uses HabitLens's own permissions and settings. Only one can be on, so nothing is counted twice. Closing the window never stops counting."),
             .heading("Sync"),
             .text("Turn on \"Sync settings with your other Macs\" to keep the appearance, where HabitLens shows, asking before quitting, the update choices, the seconds saved per action, pages or websites for each browser and which meeting apps count the same on every Mac signed in to your iCloud account. They travel through your iCloud Drive. The files each Mac reads, the apps it times and its counts stay on that Mac."),
             .heading("Updates"),

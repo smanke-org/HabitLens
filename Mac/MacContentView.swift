@@ -7,15 +7,16 @@ struct MacContentView: View {
 
     var body: some View {
         let data = model.widgetData()
+        ScrollView {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 12) {
                 Picker("App", selection: Binding(get: { model.app }, set: { model.app = $0 })) {
                     Text("All apps").tag(HabitApp?.none)
-                    ForEach(HabitApp.allCases) { Text($0.name).tag(HabitApp?.some($0)) }
+                    ForEach(HabitApp.alphabetical) { Text($0.name).tag(HabitApp?.some($0)) }
                 }
                 .frame(width: 200)
-                Picker("Mac", selection: Binding(get: { model.deviceID }, set: { model.deviceID = $0 })) {
-                    Text("All Macs").tag(String?.none)
+                Picker("Device", selection: Binding(get: { model.deviceID }, set: { model.deviceID = $0 })) {
+                    Text("All devices").tag(String?.none)
                     ForEach(model.snapshot.macs, id: \.id) { Text($0.name).tag(String?.some($0.id)) }
                 }
                 .frame(width: 200)
@@ -41,7 +42,7 @@ struct MacContentView: View {
                         MacWidgetFrame(width: 160, height: 160) { HabitWidgetContent(data: data, size: .small) }
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Add the widget").font(.headline)
-                            Text("Right-click the desktop and choose Edit Widgets…, then search for HabitLens. Each widget can show all apps or one, and all Macs or one.")
+                            Text("Right-click the desktop and choose Edit Widgets…, then search for HabitLens. Each widget can show all apps or one, and all devices or one.")
                                 .font(.callout).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -49,6 +50,8 @@ struct MacContentView: View {
                     }
                 }
             }
+
+            ChartsSection(snapshot: model.snapshot, deviceID: model.deviceID, columns: 2)
 
             HStack {
                 Text(model.status).font(.footnote).foregroundStyle(.secondary)
@@ -58,6 +61,11 @@ struct MacContentView: View {
         }
         .padding(24)
         .frame(width: 754)
+        .frame(maxWidth: .infinity)
+        }
+        .scrollIndicators(.automatic)
+        .contentMargins(.trailing, 4, for: .scrollIndicators)
+        .frame(minWidth: 770, idealWidth: 770, minHeight: 480, idealHeight: 860)
     }
 }
 
