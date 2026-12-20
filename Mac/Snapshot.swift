@@ -107,10 +107,11 @@ enum Snapshot {
             // The whole scrolling page, charts included, in one tall picture.
             // A borderless window isn't held to the screen's height.
             let host = NSHostingView(rootView: MacContentView().environment(MainWindow.shared.model))
-            let w = NSWindow(contentRect: NSRect(x: -4000, y: 0, width: 754, height: 2600), styleMask: [.borderless], backing: .buffered, defer: false)
+            let width = Double(ProcessInfo.processInfo.environment["HL_SNAPSHOT_WIDTH"] ?? "") ?? 754
+            let w = NSWindow(contentRect: NSRect(x: -4000, y: 0, width: width, height: 2600), styleMask: [.borderless], backing: .buffered, defer: false)
             w.contentView = host
             w.orderFrontRegardless()
-            w.setFrame(NSRect(x: -4000, y: 0, width: 754, height: 2600), display: true)
+            w.setFrame(NSRect(x: -4000, y: 0, width: width, height: 2600), display: true)
             try? await Task.sleep(for: .milliseconds(1500))
             return w
         }

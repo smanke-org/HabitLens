@@ -152,6 +152,7 @@ struct ChartCardView: View {
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
+                .layoutPriority(1)
                 Spacer(minLength: 4)
                 if !card.kind.alwaysAllApps { appMenu(selection: $card.app, allowAll: card.kind.allowsAllApps) }
                 if card.kind == .compare {
@@ -180,7 +181,9 @@ struct ChartCardView: View {
             ForEach(menuApps(selection.wrappedValue)) { Text($0.name).tag(String?.some($0.rawValue)) }
         }
         .labelsHidden()
-        .fixedSize()
+        // Not fixedSize: two long app names plus the chart menu made the header wider than a
+        // narrow window, and the card then spilled out under the sidebar.
+        .frame(minWidth: 80, maxWidth: 220)
     }
 
     private func menuApps(_ chosen: String?) -> [HabitApp] {
