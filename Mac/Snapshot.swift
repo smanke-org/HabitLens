@@ -15,6 +15,17 @@ import AppKit
 enum Snapshot {
     static func runIfAsked() -> Bool {
         let args = CommandLine.arguments
+        // `--snapshot-menu-icon <png>`: the menu bar icon at 8x.
+        if let i = args.firstIndex(of: "--snapshot-menu-icon"), i + 1 < args.count {
+            let icon = MenuBarIcon.weekStrip()
+            let big = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { r in
+                NSColor.white.setFill(); r.fill(); icon.draw(in: r); return true
+            }
+            if let tiff = big.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: args[i + 1]))
+            }
+            exit(0)
+        }
         // `--snapshot-app-icons <png>`: the app menu's items as drawn, to check their icons.
         if let i = args.firstIndex(of: "--snapshot-app-icons"), i + 1 < args.count {
             let apps = HabitApp.alphabetical

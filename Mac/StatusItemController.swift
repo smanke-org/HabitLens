@@ -15,7 +15,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         // Enabled state is set by hand below; auto-enabling would override it.
         menu.autoenablesItems = false
         statusItem.menu = menu
-        statusItem.button?.image = NSImage(systemSymbolName: "square.grid.3x3.fill", accessibilityDescription: "HabitLens")
+        statusItem.button?.image = MenuBarIcon.weekStrip()
         // Settings can hide the icon, and ToolHUD can take the menu into its own while it runs.
         statusItem.isVisible = MenuHub.shared.showsOwnIcon
         NotificationCenter.default.addObserver(forName: AppPresence.menuBarDidChange, object: nil, queue: .main) { [weak self] _ in
@@ -92,4 +92,24 @@ enum AppLinks {
 
     @MainActor static func openOtherApps() { NSWorkspace.shared.open(otherApps) }
     @MainActor static func openWebsite() { NSWorkspace.shared.open(website) }
+}
+
+@MainActor
+enum MenuBarIcon {
+    /// The menu bar icon: a week of days as seven rounded bars that grow toward today.
+    /// A template, so macOS colors it for light and dark menu bars.
+    static func weekStrip() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            NSColor.black.setFill()
+            let tops: [CGFloat] = [11, 9, 10, 7, 5, 6, 3]
+            for (i, top) in tops.enumerated() {
+                let rect = NSRect(x: 1 + CGFloat(i) * 2.4, y: top, width: 1.8, height: 15 - top)
+                NSBezierPath(roundedRect: rect, xRadius: 0.9, yRadius: 0.9).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "HabitLens"
+        return image
+    }
 }
