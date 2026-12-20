@@ -30,7 +30,15 @@ enum Agent {
         // Finder, the Dock or Spotlight only reaches this process (1.0.3 showed nothing).
         // Pass those on to a new window app. The handlers go in once the app has finished
         // launching: NSApplication puts in its own then, replacing any set before.
-        DispatchQueue.main.async { installOpenHandlers() }
+        // finishLaunching also makes an app without LSUIElement a regular one again, which put
+        // the agent in the app switcher and in ToolHUD's menu as a second HabitLens. Hide it again.
+        DispatchQueue.main.async {
+            installOpenHandlers()
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didFinishLaunchingNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { hide() }
+        }
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { _ in MainActor.assumeIsolated { hide() } }
         Diagnostics.note("agent \(AppInfo.displayVersion) started from \(Bundle.main.bundlePath)")
         MeasuredApps.shared.start()
         FrontTimeTracker.shared.start()
@@ -39,6 +47,14 @@ enum Agent {
             Task { @MainActor in check() }
         }
         app.run()
+    }
+
+    /// Out of the Dock and the app switcher. A regular app can become accessory but not
+    /// prohibited, so fall back to accessory.
+    private static func hide() {
+        let before = NSApp.activationPolicy().rawValue
+        if !NSApp.setActivationPolicy(.prohibited) { NSApp.setActivationPolicy(.accessory) }
+        Diagnostics.note("agent: activation policy \(before) -> \(NSApp.activationPolicy().rawValue)")
     }
 
     nonisolated(unsafe) private static var started = Date.distantPast

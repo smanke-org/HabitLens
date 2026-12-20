@@ -14,6 +14,63 @@ import AppKit
 
 let textColor = NSColor.black
 
+/// Faint chart lines behind the symbol (0 = none). `ICON_CHART=n` picks one for previews.
+let chartVariant = Int(ProcessInfo.processInfo.environment["ICON_CHART"] ?? "") ?? 0
+
+func drawChartBackground(variant: Int, in t: CGRect, ctx: CGContext) {
+    guard variant > 0 else { return }
+    let s = t.width
+    func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: t.minX + x * s, y: t.minY + y * s) }
+    let ink = NSColor.white.withAlphaComponent(0.22).cgColor
+    let soft = NSColor.white.withAlphaComponent(0.13).cgColor
+    ctx.saveGState()
+    ctx.setLineCap(.round); ctx.setLineJoin(.round)
+    switch variant {
+    case 1: // week strip
+        let tops: [CGFloat] = [0.30, 0.42, 0.36, 0.55, 0.68, 0.62, 0.85]
+        ctx.setFillColor(soft)
+        for (i, top) in tops.enumerated() {
+            let w = s * 0.09, x = t.minX + s * 0.08 + CGFloat(i) * s * 0.125
+            ctx.addPath(CGPath(roundedRect: CGRect(x: x, y: t.minY, width: w, height: top * s), cornerWidth: w / 2, cornerHeight: w / 2, transform: nil))
+        }
+        ctx.fillPath()
+    case 2: // sparkline
+        let ys: [CGFloat] = [0.30, 0.42, 0.36, 0.58, 0.50, 0.70, 0.62, 0.84]
+        ctx.move(to: p(-0.02, ys[0]))
+        for (i, y) in ys.enumerated() { ctx.addLine(to: p(CGFloat(i) / CGFloat(ys.count - 1) * 1.04 - 0.02, y)) }
+        ctx.setStrokeColor(ink); ctx.setLineWidth(s * 0.03); ctx.strokePath()
+    case 3: // heat grid
+        let levels: [CGFloat] = [0.3, 1, 0.5, 0.2, 0.8, 0.6, 0.2, 1, 0.4, 0.7, 0.3, 0.9, 0.6, 0.2, 0.8, 0.5]
+        let n = 4, gap = s * 0.035, cell = (s - gap * CGFloat(n + 1)) / CGFloat(n)
+        for r in 0..<n { for c in 0..<n {
+            ctx.setFillColor(NSColor.white.withAlphaComponent(0.05 + 0.13 * levels[r * n + c]).cgColor)
+            let rect = CGRect(x: t.minX + gap + CGFloat(c) * (cell + gap), y: t.minY + gap + CGFloat(r) * (cell + gap), width: cell, height: cell)
+            ctx.addPath(CGPath(roundedRect: rect, cornerWidth: cell * 0.18, cornerHeight: cell * 0.18, transform: nil)); ctx.fillPath()
+        } }
+    case 4: // area chart
+        let ys: [CGFloat] = [0.25, 0.34, 0.30, 0.48, 0.42, 0.60, 0.55, 0.72]
+        ctx.move(to: p(0, 0)); for (i, y) in ys.enumerated() { ctx.addLine(to: p(CGFloat(i) / CGFloat(ys.count - 1), y)) }
+        ctx.addLine(to: p(1, 0)); ctx.closePath(); ctx.setFillColor(soft); ctx.fillPath()
+        ctx.move(to: p(0, ys[0])); for (i, y) in ys.enumerated() { ctx.addLine(to: p(CGFloat(i) / CGFloat(ys.count - 1), y)) }
+        ctx.setStrokeColor(ink); ctx.setLineWidth(s * 0.018); ctx.strokePath()
+    case 5: // grid lines + step line
+        ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.10).cgColor); ctx.setLineWidth(s * 0.008)
+        for i in 1...4 { let y = CGFloat(i) * 0.2; ctx.move(to: p(0, y)); ctx.addLine(to: p(1, y)) }
+        ctx.strokePath()
+        let ys: [CGFloat] = [0.28, 0.40, 0.34, 0.52, 0.64, 0.58, 0.80]
+        ctx.move(to: p(0, ys[0]))
+        for (i, y) in ys.enumerated() { let x0 = CGFloat(i) / CGFloat(ys.count); ctx.addLine(to: p(x0, y)); ctx.addLine(to: p(x0 + 1 / CGFloat(ys.count), y)) }
+        ctx.setStrokeColor(ink); ctx.setLineWidth(s * 0.022); ctx.strokePath()
+    default: // scatter + trend
+        let dots: [(CGFloat, CGFloat)] = [(0.1,0.22),(0.18,0.34),(0.26,0.26),(0.34,0.44),(0.42,0.38),(0.5,0.52),(0.58,0.46),(0.66,0.62),(0.74,0.58),(0.82,0.74),(0.9,0.70),(0.3,0.18),(0.7,0.80)]
+        ctx.setFillColor(soft)
+        for (x, y) in dots { ctx.fillEllipse(in: CGRect(x: t.minX + x * s - s * 0.025, y: t.minY + y * s - s * 0.025, width: s * 0.05, height: s * 0.05)) }
+        ctx.move(to: p(0.05, 0.2)); ctx.addLine(to: p(0.95, 0.78))
+        ctx.setStrokeColor(ink); ctx.setLineWidth(s * 0.014); ctx.strokePath()
+    }
+    ctx.restoreGState()
+}
+
 func renderIcon(includeName: Bool, fullBleed: Bool = false) -> NSImage {
 let canvas: CGFloat = 1024
 let image = NSImage(size: NSSize(width: canvas, height: canvas))
@@ -64,6 +121,8 @@ gloss.closeSubpath()
 ctx.addPath(gloss)
 ctx.setFillColor(NSColor.white.withAlphaComponent(0.10).cgColor)
 ctx.fillPath()
+
+drawChartBackground(variant: chartVariant, in: tile, ctx: ctx)
 
 ctx.restoreGState()
 
