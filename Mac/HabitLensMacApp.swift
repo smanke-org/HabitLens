@@ -50,9 +50,18 @@ struct HabitLensMacApp: App {
         WindowGroup("HabitLens") {
             MacContentView()
                 .environment(model)
-                .task { await model.refresh() }
+                .task {
+                    MeasuredApps.shared.start()
+                    FrontTimeTracker.shared.start()
+                    await model.refresh()
+                }
         }
         .windowResizability(.contentSize)
+
+        Settings {
+            MeasuredAppsSettings()
+                .environment(model)
+        }
     }
 }
 
@@ -74,6 +83,8 @@ struct MacContentView: View {
                 }
                 .frame(width: 200)
                 Spacer()
+                SettingsLink { Label("Add Apps…", systemImage: "plus") }
+                    .help("Count Scrivener, Chrome, Safari, Messages and Cotypist, or time any other app")
                 if model.snapshot.isSample {
                     Text("Sample data").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                 }

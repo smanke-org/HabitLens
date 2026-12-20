@@ -1,0 +1,147 @@
+import SwiftUI
+
+/// Settings › General: the apps HabitLens measures on this Mac.
+struct MeasuredAppsSettings: View {
+    var body: some View {
+        TabView {
+            GeneralSettings()
+                .tabItem { Label("General", systemImage: "gearshape") }
+        }
+        .frame(minWidth: 520, idealWidth: 560, minHeight: 360, idealHeight: 440)
+    }
+}
+
+private struct GeneralSettings: View {
+    @Environment(AppModel.self) private var model
+    private var measured: MeasuredApps { MeasuredApps.shared }
+    private var tracker: FrontTimeTracker { FrontTimeTracker.shared }
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(HabitApp.known.filter { $0.isMeasured && !$0.isSitesCount && !$0.isMeeting }) { app in
+                    row(app)
+                }
+            } header: {
+                Text("Apps with real counts")
+            } footer: {
+                Text("These apps can't send their own counts, so HabitLens reads them here every 15 minutes while it's open. Only the number per day goes to your iCloud: never page addresses, messages or your writing.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                ForEach(HabitApp.known.filter(\.isMeeting)) { app in
+                    Toggle(isOn: Binding(get: { tracker.meetingOn(app) }, set: { tracker.setMeeting(app, on: $0) })) {
+                        HStack(spacing: 10) {
+                            Image(systemName: app.symbol).foregroundStyle(app.color).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(app.name)
+                                Text(tracker.meetingOn(app) ? "\(tracker.meetingMinutesToday(app)) min in meetings today" : "Minutes the app has your microphone open.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text("Meetings")
+            } footer: {
+                Text("A meeting counts while the app is using your microphone, even when it isn't in front. Counting starts today. HabitLens never listens: it only checks whether the microphone is in use.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                ForEach(tracker.apps) { app in
+                    HStack(spacing: 10) {
+                        if let icon = tracker.icon(app) {
+                            Image(nsImage: icon).resizable().frame(width: 20, height: 20)
+                        } else {
+                            Image(systemName: "app").frame(width: 20)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(app.name)
+                            Label("\(tracker.minutesToday(app)) min in front today", systemImage: "clock")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Remove") { tracker.remove(app) }
+                    }
+                }
+                Button("Add App…") { tracker.choose() }
+            } header: {
+                Label("Any other app: time in front only", systemImage: "clock")
+            } footer: {
+                Text("HabitLens can't see what you do in these apps, only how long each one is the app in front while you're at the Mac. They're counted in minutes and always show as \"min in front\" with a clock, never as work done. Counting starts today; past days aren't available.")
+                    .foregroundStyle(.secondary)
+            }
+            if [HabitApp.safari, .messages].contains(where: { measured.isOn($0) || measured.status[$0]?.error != nil }) {
+                Section {
+                    Button("Open Full Disk Access Settings…") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
+                    }
+                } footer: {
+                    Text("macOS protects Safari's history and your messages. Turn on HabitLens under Full Disk Access to count them.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    @ViewBuilder
+    private func row(_ app: HabitApp) -> some View {
+        let on = measured.isOn(app)
+        let status = measured.status[app]
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: app.symbol).foregroundStyle(app.color).frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(app.name)
+                Group {
+                    if let error = status?.error {
+                        Text(error).foregroundStyle(.red)
+                    } else if status?.counting == true {
+                        Text("Counting…")
+                    } else if on, let status {
+                        Text("\(Format.count(status.today)) \(measured.publishedKey(app).unit) today · \(status.days) days of history")
+                    } else if on {
+                        Text(measured.locations[app]?.map(\.lastPathComponent).joined(separator: ", ") ?? "")
+                    } else {
+                        Text(hint(app))
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                if on, app.sitesCounterpart != nil {
+                    Picker("Count", selection: Binding(get: { measured.countsSites(app) },
+                                                       set: { measured.setCountsSites($0, for: app) })) {
+                        Text("Pages").tag(false)
+                        Text("Different websites").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .help("Pages counts every page you open. Different websites counts each site once a day, however many of its pages you open.")
+                }
+            }
+            Spacer()
+            if on {
+                Button("Change…") { measured.choose(app) }
+                Button("Turn Off") {
+                    measured.turnOff(app)
+                    Task { await model.refresh() }
+                }
+            } else {
+                Button("Choose…") { measured.choose(app) }
+            }
+        }
+    }
+
+    private func hint(_ app: HabitApp) -> String {
+        switch app {
+        case .scrivener: "Words written per day, from your projects' writing history."
+        case .chrome: "Pages visited per day, from every Chrome profile."
+        case .safari: "Pages visited per day on this Mac. Needs Full Disk Access."
+        case .messages: "Messages you send per day. Needs Full Disk Access."
+        case .cotypist: "Words Cotypist completes per day, from its own stats."
+        case .fluidVoice: "Words you dictate per day, from FluidVoice's history."
+        default: ""
+        }
+    }
+}

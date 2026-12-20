@@ -21,6 +21,7 @@ enum HabitStore {
     static func load() -> HabitSnapshot {
         if let url = snapshotURL, let data = try? Data(contentsOf: url),
            let snap = try? JSONDecoder.habit.decode(HabitSnapshot.self, from: data) {
+            TimeInFront.register(snap.devices)
             return snap
         }
         return SampleData.snapshot()
@@ -73,7 +74,7 @@ enum SampleData {
         let start = calendar.startOfDay(for: today)
         var devices: [DeviceCounts] = []
         for (m, mac) in macs.enumerated() {
-            for (a, app) in HabitApp.allCases.enumerated() {
+            for (a, app) in HabitApp.known.enumerated() {
                 var days: [String: Int] = [:]
                 for i in 0..<400 {
                     let date = calendar.date(byAdding: .day, value: -i, to: start)!
@@ -101,10 +102,22 @@ enum SampleData {
         case .textLens: 5
         case .toolHUD: 22
         case .aiAutoComplete: 420
+        case .jumpFolder: 14
+        case .scrivener: 900
+        case .chrome: 120
+        case .safari: 60
+        case .messages: 25
+        case .cotypist: 300
+        case .fluidVoice: 250
+        case .zoom: 40
+        case .teams: 60
+        case .chromeSites: 0   // a browser shows pages or websites, so the sample shows pages
+        case .safariSites: 0
+        default: 0
         }
         // Apps "arrive" at different times, so the year shows growth.
         let age = Int(Date.now.timeIntervalSinceReferenceDate / 86_400) - dayNumber
-        let arrival = [400, 380, 260, 330, 150][appIndex]
+        let arrival = [400, 380, 260, 330, 150, 60, 400, 400, 400, 400, 400, 400, 200, 120, 300, 300][appIndex]
         if age > arrival { return 0 }
         let n = base * macFactor * (0.35 + 1.3 * rng.next())
         return Int(n.rounded())

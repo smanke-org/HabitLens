@@ -1,11 +1,75 @@
 import Foundation
 import SwiftUI
 
-/// The Mac apps whose Activity counts HabitLens combines.
-enum HabitApp: String, CaseIterable, Codable, Identifiable, Sendable {
-    case pasteLens, snagAnything, textLens, toolHUD, aiAutoComplete
+/// An app whose counts HabitLens combines: one of the known apps below, or any app the
+/// person picked on a Mac, which HabitLens can only measure as time in front.
+///
+/// A struct with static members rather than an enum, so picked apps fit in beside the
+/// known ones. Switches over the known apps need a `default:` for the picked ones.
+struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+
+    static let pasteLens = HabitApp(rawValue: "pasteLens")
+    static let snagAnything = HabitApp(rawValue: "snagAnything")
+    static let textLens = HabitApp(rawValue: "textLens")
+    static let toolHUD = HabitApp(rawValue: "toolHUD")
+    static let aiAutoComplete = HabitApp(rawValue: "aiAutoComplete")
+    static let jumpFolder = HabitApp(rawValue: "jumpFolder")
+    /// Apps that can't publish: HabitLens for Mac measures them itself from their own files.
+    static let scrivener = HabitApp(rawValue: "scrivener")
+    static let chrome = HabitApp(rawValue: "chrome")
+    static let safari = HabitApp(rawValue: "safari")
+    static let messages = HabitApp(rawValue: "messages")
+    static let cotypist = HabitApp(rawValue: "cotypist")
+    static let fluidVoice = HabitApp(rawValue: "fluidVoice")
+    /// Meeting apps: minutes the app had the microphone open, measured by HabitLens for Mac.
+    static let zoom = HabitApp(rawValue: "zoom")
+    static let teams = HabitApp(rawValue: "teams")
+    /// A browser counted by different websites a day instead of pages (one or the other).
+    static let chromeSites = HabitApp(rawValue: "chromeSites")
+    static let safariSites = HabitApp(rawValue: "safariSites")
+
+    static let known: [HabitApp] = [.pasteLens, .snagAnything, .textLens, .toolHUD, .aiAutoComplete, .jumpFolder,
+                                    .scrivener, .chrome, .chromeSites, .safari, .safariSites, .messages, .cotypist, .fluidVoice, .zoom, .teams]
+
+    /// The known apps, then every picked app HabitLens has heard of, by name.
+    static var allCases: [HabitApp] {
+        known + TimeInFront.names().sorted { $0.value.localizedStandardCompare($1.value) == .orderedAscending }
+            .map { HabitApp(rawValue: $0.key) }
+    }
 
     var id: String { rawValue }
+
+    /// A picked app, counted in minutes in front. Its key is "front_" plus a hash of its
+    /// bundle ID, so the one field iCloud stores unencrypted never names the app.
+    var isTimeInFront: Bool { rawValue.hasPrefix(TimeInFront.prefix) }
+
+    /// Measured by HabitLens for Mac from the app's own files.
+    var isMeasured: Bool { [.scrivener, .chrome, .safari, .messages, .cotypist, .fluidVoice, .chromeSites, .safariSites].contains(self) }
+
+    /// Counted as minutes in meetings (microphone in use), not from files.
+    var isMeeting: Bool { self == .zoom || self == .teams }
+
+    /// The websites count of a browser, set up through the browser's own row.
+    var isSitesCount: Bool { self == .chromeSites || self == .safariSites }
+
+    /// For a browser: its websites count; for a websites count: its browser.
+    var sitesCounterpart: HabitApp? {
+        switch self {
+        case .chrome: .chromeSites
+        case .safari: .safariSites
+        case .chromeSites: .chrome
+        case .safariSites: .safari
+        default: nil
+        }
+    }
+
+    /// Whether a count saves time (a paste does; a word written or a page visited doesn't).
+    var savesTime: Bool { (!isMeasured && !isTimeInFront && !isMeeting) || self == .cotypist || self == .fluidVoice }
+
+    /// The apps whose counts feed "time saved".
+    static var timeSavers: [HabitApp] { known.filter(\.savesTime) }
 
     var name: String {
         switch self {
@@ -14,10 +78,23 @@ enum HabitApp: String, CaseIterable, Codable, Identifiable, Sendable {
         case .textLens: "TextLens"
         case .toolHUD: "ToolHUD"
         case .aiAutoComplete: "AIAutoComplete"
+        case .jumpFolder: "JumpFolder"
+        case .scrivener: "Scrivener"
+        case .chrome: "Chrome"
+        case .safari: "Safari"
+        case .messages: "Messages"
+        case .cotypist: "Cotypist"
+        case .fluidVoice: "FluidVoice"
+        case .zoom: "Zoom"
+        case .teams: "Microsoft Teams"
+        case .chromeSites: "Chrome websites"
+        case .safariSites: "Safari websites"
+        default: TimeInFront.names()[rawValue] ?? "App"
         }
     }
 
-    /// What one count means, plural.
+    /// What one count means, plural. Picked apps say "min in front" everywhere a count
+    /// shows, so nobody mistakes time for work done.
     var unit: String {
         switch self {
         case .pasteLens: "pastes"
@@ -25,6 +102,15 @@ enum HabitApp: String, CaseIterable, Codable, Identifiable, Sendable {
         case .textLens: "scans"
         case .toolHUD: "launches"
         case .aiAutoComplete: "words"
+        case .jumpFolder: "jumps"
+        case .scrivener: "words written"
+        case .chrome, .safari: "pages"
+        case .messages: "messages sent"
+        case .cotypist: "words"
+        case .fluidVoice: "words dictated"
+        case .zoom, .teams: "min in meetings"
+        case .chromeSites, .safariSites: "websites"
+        default: "min in front"
         }
     }
 
@@ -35,6 +121,18 @@ enum HabitApp: String, CaseIterable, Codable, Identifiable, Sendable {
         case .textLens: "text.viewfinder"
         case .toolHUD: "circle.hexagongrid"
         case .aiAutoComplete: "text.cursor"
+        case .jumpFolder: "folder"
+        case .scrivener: "book.pages"
+        case .chrome: "globe"
+        case .safari: "safari"
+        case .messages: "message"
+        case .cotypist: "text.append"
+        case .fluidVoice: "waveform"
+        case .zoom: "video"
+        case .teams: "person.2.wave.2"
+        case .chromeSites: "globe.americas"
+        case .safariSites: "safari.fill"
+        default: "clock"
         }
     }
 
@@ -45,7 +143,24 @@ enum HabitApp: String, CaseIterable, Codable, Identifiable, Sendable {
         case .textLens: Color(red: 0.30, green: 0.78, blue: 0.47)
         case .toolHUD: Color(red: 0.66, green: 0.42, blue: 0.95)
         case .aiAutoComplete: Color(red: 0.98, green: 0.74, blue: 0.20)
+        case .jumpFolder: Color(red: 0.40, green: 0.65, blue: 0.95)
+        case .scrivener: Color(red: 0.85, green: 0.30, blue: 0.45)
+        case .chrome: Color(red: 0.26, green: 0.52, blue: 0.96)
+        case .safari: Color(red: 0.18, green: 0.75, blue: 0.85)
+        case .messages: Color(red: 0.20, green: 0.80, blue: 0.35)
+        case .cotypist: Color(red: 0.95, green: 0.55, blue: 0.15)
+        case .fluidVoice: Color(red: 0.55, green: 0.35, blue: 0.90)
+        case .zoom: Color(red: 0.18, green: 0.45, blue: 0.98)
+        case .teams: Color(red: 0.36, green: 0.36, blue: 0.75)
+        case .chromeSites: Color(red: 0.16, green: 0.38, blue: 0.80)
+        case .safariSites: Color(red: 0.10, green: 0.58, blue: 0.70)
+        default: Color(hue: hashHue, saturation: 0.55, brightness: 0.85)
         }
+    }
+
+    /// A steady hue per picked app, from its key.
+    private var hashHue: Double {
+        Double(rawValue.unicodeScalars.reduce(UInt32(7)) { $0 &* 31 &+ $1.value } % 360) / 360
     }
 
     /// Default estimate of seconds saved by one count, for "time saved". Editable in the app.
@@ -56,13 +171,38 @@ enum HabitApp: String, CaseIterable, Codable, Identifiable, Sendable {
         case .textLens: 45       // retyping the text in an image
         case .toolHUD: 3         // hunting for an app or tool
         case .aiAutoComplete: 1.2 // one word at ~50 wpm
+        case .jumpFolder: 5      // clicking through folders in a dialog
+        case .cotypist: 1.2 // one completed word, like AIAutoComplete
+        case .fluidVoice: 0.8 // one word spoken instead of typed (~50 wpm typed vs. ~150 spoken)
+        default: 0
         }
+    }
+}
+
+/// The names of picked apps, known only from what the Macs publish (encrypted) or, on the
+/// Mac that tracks them, from its own list. Kept here so `HabitApp.name` can find them.
+enum TimeInFront {
+    static let prefix = "front_"
+    nonisolated(unsafe) private static var registry: [String: String] = [:]
+    private static let lock = NSLock()
+
+    static func names() -> [String: String] { lock.withLock { registry } }
+
+    static func register(_ key: String, name: String) {
+        guard key.hasPrefix(prefix), !name.isEmpty else { return }
+        lock.withLock { registry[key] = name }
+    }
+
+    static func register(_ devices: [DeviceCounts]) {
+        for d in devices { if let n = d.appName { register(d.app.rawValue, name: n) } }
     }
 }
 
 /// One app's daily counts from one Mac: exactly what a Mac app publishes to CloudKit.
 struct DeviceCounts: Codable, Hashable, Sendable {
     var app: HabitApp
+    /// The app's name, for picked apps only (the known apps have theirs built in).
+    var appName: String? = nil
     var deviceID: String
     var deviceName: String
     var updated: Date
@@ -226,7 +366,7 @@ struct HabitDays: Sendable {
 
     /// Estimated seconds saved over the last `days` days.
     func secondsSaved(days: Int, factors: [HabitApp: Double], today: Date = .now) -> Double {
-        appTotals(days: days, today: today).reduce(0) { $0 + Double($1.value) * (factors[$1.key] ?? $1.key.defaultSecondsSaved) }
+        appTotals(days: days, today: today).filter { $0.key.savesTime }.reduce(0) { $0 + Double($1.value) * (factors[$1.key] ?? $1.key.defaultSecondsSaved) }
     }
 }
 

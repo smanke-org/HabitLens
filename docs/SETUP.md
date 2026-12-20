@@ -14,7 +14,8 @@
   - `app` is a plain string: queryable, searchable and sortable.
   - `deviceID` and `deviceName` are encrypted strings.
   - `days` is encrypted bytes: JSON `{"yyyy-MM-dd": count}`, keeping 400 days.
-- **App keys:** `pasteLens`, `snagAnything`, `textLens`, `toolHUD` and `aiAutoComplete`.
+- **App keys:** `pasteLens`, `snagAnything`, `textLens`, `toolHUD`, `aiAutoComplete` and `jumpFolder` publish their own. HabitLens for Mac publishes `scrivener`, `chrome`/`chromeSites`, `safari`/`safariSites`, `messages`, `cotypist`, `fluidVoice`, `zoom`, `teams`, and `front_<hash>` for any app timed in front.
+  - `appName` is an encrypted string, set only on `front_` records. It must be deployed to Production before a release that times apps.
 
 The schema is deployed to Production. Fields can be added to Production later, but never removed.
 

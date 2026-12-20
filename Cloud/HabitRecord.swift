@@ -25,22 +25,24 @@ enum HabitRecord {
     }
 
     /// Fills `record` with one app's counts from one Mac.
-    static func fill(_ record: CKRecord, app: String, deviceID: String, deviceName: String, days: [String: Int]) throws {
+    /// `appName` is only for apps HabitLens tracks by time in front, whose `app` key is a hash.
+    static func fill(_ record: CKRecord, app: String, deviceID: String, deviceName: String, days: [String: Int], appName: String? = nil) throws {
         record["app"] = app as CKRecordValue
+        if let appName { record.encryptedValues["appName"] = appName }
         record.encryptedValues["deviceID"] = deviceID
         record.encryptedValues["deviceName"] = deviceName
         record.encryptedValues["days"] = try JSONEncoder().encode(days)
     }
 
     /// The fields of a published record, or nil if it isn't one.
-    static func read(_ record: CKRecord) -> (app: String, deviceID: String, deviceName: String, updated: Date, days: [String: Int])? {
+    static func read(_ record: CKRecord) -> (app: String, appName: String?, deviceID: String, deviceName: String, updated: Date, days: [String: Int])? {
         guard record.recordType == recordType,
               let app = record["app"] as? String,
               let deviceID = record.encryptedValues["deviceID"] as? String,
               let data = record.encryptedValues["days"] as? Data,
               let days = try? JSONDecoder().decode([String: Int].self, from: data) else { return nil }
         let name = record.encryptedValues["deviceName"] as? String ?? "Mac"
-        return (app, deviceID, name, record.modificationDate ?? .distantPast, days)
+        return (app, record.encryptedValues["appName"] as? String, deviceID, name, record.modificationDate ?? .distantPast, days)
     }
 
     /// The last `daysKept` days of a day-key → count map, dropping empty days.

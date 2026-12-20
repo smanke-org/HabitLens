@@ -91,6 +91,9 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
         com.apple.security.application-groups: [32CWL275JJ.com.smanke.HabitLens]
+        # Scrivener projects and browser history the person picks, kept as bookmarks.
+        com.apple.security.files.user-selected.read-only: true
+        com.apple.security.files.bookmarks.app-scope: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.smanke.HabitLensMac

@@ -25,8 +25,10 @@ actor HabitCloud {
                 for (_, result) in changes.modificationResultsByID {
                     guard case .success(let mod) = result,
                           let fields = HabitRecord.read(mod.record),
-                          let app = HabitApp(rawValue: fields.app) else { continue }
-                    out.append(DeviceCounts(app: app, deviceID: fields.deviceID, deviceName: fields.deviceName,
+                          case let app = HabitApp(rawValue: fields.app),
+                          HabitApp.known.contains(app) || (app.isTimeInFront && fields.appName != nil) else { continue }
+                    if let name = fields.appName { TimeInFront.register(app.rawValue, name: name) }
+                    out.append(DeviceCounts(app: app, appName: fields.appName, deviceID: fields.deviceID, deviceName: fields.deviceName,
                                             updated: fields.updated, days: fields.days))
                 }
                 token = changes.changeToken

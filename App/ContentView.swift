@@ -124,7 +124,7 @@ struct ContentView: View {
                         Text("\(Format.count(n)) \(app.unit)").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text(Format.duration(Double(n) * (model.factors[app] ?? app.defaultSecondsSaved)))
+                    Text(app.savesTime ? Format.duration(Double(n) * (model.factors[app] ?? app.defaultSecondsSaved)) : "")
                         .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
@@ -180,7 +180,7 @@ struct DayCard: View {
                     }
                     .font(.subheadline)
                 }
-                Text("About \(Format.duration(perApp.reduce(0) { $0 + Double($1.value) * (model.factors[$1.key] ?? $1.key.defaultSecondsSaved) })) saved")
+                Text("About \(Format.duration(perApp.filter { $0.key.savesTime }.reduce(0) { $0 + Double($1.value) * (model.factors[$1.key] ?? $1.key.defaultSecondsSaved) })) saved")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -267,7 +267,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    ForEach(HabitApp.allCases) { app in
+                    ForEach(HabitApp.timeSavers) { app in
                         let value = model.factors[app] ?? app.defaultSecondsSaved
                         Stepper(value: Binding(get: { value }, set: { model.setFactor(max(0.1, $0), for: app) }),
                                 step: value < 5 ? 0.1 : 1) {
@@ -279,7 +279,7 @@ struct SettingsView: View {
                         }
                     }
                     Button("Reset to Defaults") {
-                        for app in HabitApp.allCases { model.setFactor(app.defaultSecondsSaved, for: app) }
+                        for app in HabitApp.timeSavers { model.setFactor(app.defaultSecondsSaved, for: app) }
                     }
                 } header: {
                     Text("Seconds saved per action")
