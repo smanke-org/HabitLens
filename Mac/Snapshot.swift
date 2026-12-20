@@ -15,6 +15,30 @@ import AppKit
 enum Snapshot {
     static func runIfAsked() -> Bool {
         let args = CommandLine.arguments
+        // `--snapshot-charts <folder>`: every chart at the Charts widget's large size.
+        if let i = args.firstIndex(of: "--snapshot-charts"), i + 1 < args.count {
+            let folder = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let snap = HabitStore.load()
+            for kind in ChartKind.allCases {
+                let app: HabitApp? = kind.allowsAllApps ? nil : snap.activeApps.first
+                let other = kind == .compare ? snap.activeApps.first { $0 != app } : nil
+                let view = VStack(alignment: .leading, spacing: 6) {
+                    Label(kind.name, systemImage: kind.symbol).font(.headline)
+                    ChartContent(kind: kind, app: app, other: other, days: 91, snapshot: snap, deviceID: nil, fill: true, rowLimit: 9)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Text(ChartContent.caption(kind: kind, app: app, days: 91)).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                }
+                .padding(16).frame(width: 344, height: 344).background(Color(white: 0.95))
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+                   let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                    try? png.write(to: folder.appending(path: "\(kind.rawValue).png"))
+                }
+            }
+            exit(0)
+        }
         var jobs: [(page: String, url: URL, appearances: [(String, NSAppearance.Name)])] = []
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             let dark = args.dropFirst(i + 2).first == "dark"

@@ -122,7 +122,7 @@ struct HabitWidget: Widget {
             HabitWidgetView(entry: entry)
         }
         .configurationDisplayName("Habit Heatmap")
-        .description("How much you use PasteLens, SnagAnything, TextLens, ToolHUD and AIAutoComplete, day by day.")
+        .description("Your streak and a heat map of how much you use your apps, day by day.")
         .supportedFamilies(families)
     }
 
@@ -135,7 +135,134 @@ struct HabitWidget: Widget {
     }
 }
 
+// MARK: - Charts widget
+
+/// The chart types the app's chart cards offer.
+struct ChartKindOptions: DynamicOptionsProvider {
+    func results() async throws -> ItemCollection<String> {
+        ItemCollection { ItemSection(items: ChartKind.allCases.map { IntentItem<String>($0.rawValue, title: "\($0.name)") }) }
+    }
+    func defaultResult() async -> String? { ChartKind.stackedWeeks.rawValue }
+}
+
+struct ChartRangeOptions: DynamicOptionsProvider {
+    func results() async throws -> ItemCollection<String> {
+        ItemCollection { ItemSection(items: ChartCard.ranges.map { IntentItem<String>(String($0.days), title: "\($0.name)") }) }
+    }
+    func defaultResult() async -> String? { "91" }
+}
+
+struct ChartConfiguration: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Chart"
+    static var description = IntentDescription("Choose a chart, the apps it shows, a range and a device.")
+
+    @Parameter(title: "Chart", optionsProvider: ChartKindOptions())
+    var chart: String?
+
+    @Parameter(title: "App", optionsProvider: AppOptions())
+    var app: String?
+
+    @Parameter(title: "Second app (What goes together)", optionsProvider: AppOptions())
+    var other: String?
+
+    @Parameter(title: "Range", optionsProvider: ChartRangeOptions())
+    var range: String?
+
+    @Parameter(title: "Device", optionsProvider: MacOptions())
+    var mac: String?
+}
+
+struct ChartEntry: TimelineEntry {
+    var date: Date
+    var kind: ChartKind
+    var app: HabitApp?
+    var other: HabitApp?
+    var days: Int
+    var snapshot: HabitSnapshot
+    var deviceID: String?
+}
+
+struct ChartProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> ChartEntry {
+        ChartEntry(date: .now, kind: .stackedWeeks, app: nil, other: nil, days: 91, snapshot: SampleData.snapshot(), deviceID: nil)
+    }
+
+    func snapshot(for configuration: ChartConfiguration, in context: Context) async -> ChartEntry {
+        entry(for: configuration)
+    }
+
+    func timeline(for configuration: ChartConfiguration, in context: Context) async -> Timeline<ChartEntry> {
+        let cal = Calendar.current
+        let next = cal.date(byAdding: .hour, value: 1, to: .now)!
+        return Timeline(entries: [entry(for: configuration)], policy: .after(next))
+    }
+
+    private func entry(for c: ChartConfiguration) -> ChartEntry {
+        let snapshot = HabitStore.load()
+        let kind = c.chart.flatMap(ChartKind.init(rawValue:)) ?? .stackedWeeks
+        func pick(_ raw: String?) -> HabitApp? {
+            guard let raw, raw != AppOptions.allAppsID, !raw.isEmpty else { return nil }
+            return HabitApp(rawValue: raw)
+        }
+        var app = kind.alwaysAllApps ? nil : pick(c.app)
+        var other = pick(c.other)
+        // Charts that need an app fall back to the busiest ones rather than showing nothing.
+        if app == nil, !kind.allowsAllApps { app = snapshot.activeApps.first }
+        if kind == .compare, other == nil || other == app { other = snapshot.activeApps.first { $0 != app } }
+        let id = c.mac == MacOptions.allMacsID ? nil : c.mac
+        return ChartEntry(date: .now, kind: kind, app: app, other: other, days: c.range.flatMap(Int.init) ?? 91,
+                          snapshot: snapshot, deviceID: id)
+    }
+}
+
+struct ChartWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    var entry: ChartEntry
+
+    private var title: String {
+        if entry.kind == .compare, let a = entry.app, let b = entry.other { return "\(a.name) vs \(b.name)" }
+        if entry.kind.alwaysAllApps { return "All apps" }
+        return entry.app?.name ?? "All apps"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Label(entry.kind.name, systemImage: entry.kind.symbol)
+                    .font(.headline)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            ChartContent(kind: entry.kind, app: entry.app, other: entry.other, days: entry.days,
+                         snapshot: entry.snapshot, deviceID: entry.deviceID, fill: true,
+                         rowLimit: family == .systemMedium ? 4 : 9)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if family != .systemMedium {
+                Text(ChartContent.caption(kind: entry.kind, app: entry.app, days: entry.days))
+                    .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+            }
+        }
+        .containerBackground(.fill.tertiary, for: .widget)
+        .widgetURL(URL(string: "habitlens://today"))
+    }
+}
+
+struct HabitChartWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "Charts", intent: ChartConfiguration.self, provider: ChartProvider()) { entry in
+            ChartWidgetView(entry: entry)
+        }
+        .configurationDisplayName("Habit Chart")
+        .description("Any of HabitLens's charts: where your days go, how your mix changed, streaks, this year vs last year and more.")
+        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
+    }
+}
+
 @main
 struct HabitWidgetBundle: WidgetBundle {
-    var body: some Widget { HabitWidget() }
+    var body: some Widget {
+        HabitWidget()
+        HabitChartWidget()
+    }
 }

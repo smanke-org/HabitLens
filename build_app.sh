@@ -46,3 +46,10 @@ ditto "$APP" .build/app/HabitLens.app
 codesign --verify --deep --strict .build/app/HabitLens.app
 codesign -dvv .build/app/HabitLens.app 2>&1 | grep -E "^Authority=Developer ID|^Timestamp="
 echo "Built .build/app/HabitLens.app ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' .build/app/HabitLens.app/Contents/Info.plist))"
+
+# Build copies register with Launch Services, and each one's widget then shows up again in
+# the widget gallery next to the installed app's. Keep only /Applications registered.
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+for copy in "$PWD/.build/app/HabitLens.app" "$APP" "$PWD/.build/dd/Build/Products/Debug/HabitLens.app"; do
+  [ -d "$copy" ] && "$LSREGISTER" -u "$copy" 2>/dev/null || true
+done

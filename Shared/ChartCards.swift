@@ -189,9 +189,30 @@ struct ChartCardView: View {
         return apps
     }
 
-    private var caption: String {
-        let range = ChartCard.ranges.first { $0.days == card.days }?.name ?? "\(card.days) days"
-        switch card.kind {
+    private var caption: String { ChartContent.caption(kind: card.kind, app: app, days: card.days) }
+
+    private var chart: some View {
+        ChartContent(kind: card.kind, app: app, other: other, days: card.days, snapshot: snapshot, deviceID: deviceID)
+    }
+}
+
+/// One chart, drawn the same in a chart card and in the Charts widget.
+struct ChartContent: View {
+    var kind: ChartKind
+    var app: HabitApp?
+    var other: HabitApp?
+    /// The range in days (ChartCard.ranges).
+    var days: Int
+    var snapshot: HabitSnapshot
+    var deviceID: String?
+    /// Smaller fixed-height charts (heatmap, rhythm) take the room they're given in a widget.
+    var fill = false
+    /// Most rows for the per-app charts (a widget has room for only so many).
+    var rowLimit: Int? = nil
+
+    static func caption(kind: ChartKind, app: HabitApp?, days: Int) -> String {
+        let range = ChartCard.ranges.first { $0.days == days }?.name ?? "\(days) days"
+        switch kind {
         case .mix: return "Each month's share by app, last \(range), in usual days so different counts compare."
         case .glance: return "Each app per day, last \(range), each line on its own scale. Right: daily average."
         case .yearOverYear: return "Running total since January 1, this year against last year."
@@ -205,36 +226,53 @@ struct ChartCardView: View {
         }
     }
 
-    private var days: HabitDays { snapshot.days(app: card.kind == .compare ? nil : app, deviceID: deviceID) }
+    private var habitDays: HabitDays { snapshot.days(app: kind == .compare ? nil : app, deviceID: deviceID) }
 
-    @ViewBuilder
-    private var chart: some View {
-        switch card.kind {
-        case .stackedWeeks: StackedWeeksChart(days: days, weeks: max(4, card.days / 7), single: app)
-        case .mix: MixChart(days: snapshot.days(deviceID: deviceID), months: max(2, card.days / 30))
-        case .glance: GlanceChart(snapshot: snapshot, deviceID: deviceID, days: card.days)
+    var body: some View {
+        switch kind {
+        case .stackedWeeks: StackedWeeksChart(days: habitDays, weeks: max(4, days / 7), single: app)
+        case .mix: MixChart(days: snapshot.days(deviceID: deviceID), months: max(2, days / 30))
+        case .glance: GlanceChart(snapshot: snapshot, deviceID: deviceID, days: days, limit: rowLimit)
         case .yearOverYear:
             if let app { YearOverYearChart(days: snapshot.days(app: app, deviceID: deviceID), app: app) }
             else { Text("Choose an app.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity) }
-        case .weekdays: WeekdaysChart(snapshot: snapshot, deviceID: deviceID)
-        case .streaks: StreaksChart(snapshot: snapshot, deviceID: deviceID, app: app, days: card.days)
+        case .weekdays: WeekdaysChart(snapshot: snapshot, deviceID: deviceID, limit: rowLimit)
+        case .streaks: StreaksChart(snapshot: snapshot, deviceID: deviceID, app: app, days: days)
         case .compare:
             if let app, let other {
                 CompareChart(a: snapshot.days(app: app, deviceID: deviceID), b: snapshot.days(app: other, deviceID: deviceID),
-                             aApp: app, bApp: other, days: card.days)
+                             aApp: app, bApp: other, days: days)
             } else {
                 Text("Choose two apps.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-        case .line: TrendChart(days: days, weeks: max(4, card.days / 7), app: app)
+        case .line: TrendChart(days: habitDays, weeks: max(4, days / 7), app: app)
         case .heatmap:
-            HeatmapGrid(days: days, weeks: max(5, card.days / 7), gap: 2, singleColor: app?.color)
-                .frame(height: 120)
-        case .rhythm: WeekdayStrip(averages: days.weekdayAverages(), color: app?.color ?? .orange).frame(height: 120)
+            HeatmapGrid(days: habitDays, weeks: max(5, days / 7), gap: 2, singleColor: app?.color)
+                .frame(height: fill ? nil : 120)
+        case .rhythm: WeekdayStrip(averages: habitDays.weekdayAverages(), color: app?.color ?? .orange).frame(height: fill ? nil : 120)
         }
     }
 }
 
 // MARK: - Charts
+
+extension Array {
+    /// The `limit` elements with the highest `score`, in their original order; all if nil.
+    func limitedToMostUsed(_ limit: Int?, score: (Element) -> Int) -> [Element] {
+        guard let limit, count > limit else { return self }
+        let keep = Set(enumerated().sorted { score($0.element) > score($1.element) }.prefix(limit).map(\.offset))
+        return enumerated().filter { keep.contains($0.offset) }.map(\.element)
+    }
+}
+
+extension HabitDays {
+    /// Days with any count in the last `days` days.
+    func activeDays(in days: Int) -> Int {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: .now)
+        return (0..<days).filter { total(cal.date(byAdding: .day, value: -$0, to: today)!) > 0 }.count
+    }
+}
 
 /// Start of the week `weeksAgo` weeks back.
 private func weekStart(_ weeksAgo: Int, calendar: Calendar = .current) -> Date {
@@ -400,12 +438,25 @@ struct CompareChart: View {
         }
     }
 
+    /// Which of the two apps a day had: told apart by color and shape, so the days of one
+    /// app don't blur into the other's (one color for every dot read as one app).
+    private func group(_ d: Dot) -> String {
+        if d.x > 0 && d.y > 0 { return "Both" }
+        return d.x > 0 ? "Only \(aApp.name)" : "Only \(bApp.name)"
+    }
+
     var body: some View {
+        let groups = ["Only \(aApp.name)", "Only \(bApp.name)", "Both"]
         Chart(dots) { d in
             PointMark(x: .value("\(aApp.name) (\(aApp.unit))", d.x), y: .value("\(bApp.name) (\(bApp.unit))", d.y))
-                .foregroundStyle(aApp.color.opacity(0.7))
-                .symbolSize(30)
+                .foregroundStyle(by: .value("Day", group(d)))
+                .symbol(by: .value("Day", group(d)))
+                .symbolSize(36)
+                .opacity(0.8)
         }
+        .chartForegroundStyleScale(domain: groups, range: [Color.blue, Color.orange, Color.green])
+        .chartSymbolScale(domain: groups, range: [BasicChartSymbolShape.circle, .square, .diamond])
+        .chartLegend(position: .bottom, alignment: .leading)
         .chartXAxisLabel("\(aApp.name), \(aApp.unit)")
         .chartYAxisLabel("\(bApp.name), \(bApp.unit)")
     }
@@ -531,6 +582,8 @@ struct GlanceChart: View {
     var snapshot: HabitSnapshot
     var deviceID: String?
     var days: Int
+    /// At most this many rows (a widget): the apps used on the most days.
+    var limit: Int? = nil
 
     var body: some View {
         let dates = lastDays(days)
@@ -539,6 +592,7 @@ struct GlanceChart: View {
             return (app, dates.map { d.total($0) })
         }
         .filter { $0.1.contains { $0 > 0 } }
+        .limitedToMostUsed(limit) { $0.1.filter { $0 > 0 }.count }
         VStack(spacing: 4) {
             ForEach(rows, id: \.0) { app, values in
                 let avg = values.reduce(0, +) / max(1, values.count)
@@ -612,6 +666,8 @@ struct YearOverYearChart: View {
 struct WeekdaysChart: View {
     var snapshot: HabitSnapshot
     var deviceID: String?
+    /// At most this many rows (a widget): the apps used on the most days.
+    var limit: Int? = nil
 
     var body: some View {
         let cal = Calendar.current
@@ -620,6 +676,7 @@ struct WeekdaysChart: View {
             let avgs = snapshot.days(app: app, deviceID: deviceID).weekdayAverages()
             return avgs.contains { $0 > 0 } ? (app, avgs) : nil
         }
+        .limitedToMostUsed(limit) { row in snapshot.days(app: row.0, deviceID: deviceID).activeDays(in: 84) }
         Grid(horizontalSpacing: 3, verticalSpacing: 3) {
             GridRow {
                 Text("")
