@@ -48,6 +48,7 @@ HabitLens shows counts from these apps, as of these versions: TextLens 1.2.7, Pa
 <sub>Shown with sample data.</sub>
 
 - **Heat-map widgets** for the iPhone Home Screen and the Mac desktop in small, medium and large sizes, plus iPhone Lock Screen widgets.
+- **Chart widgets:** the Habit Chart widget shows any of the charts (where your days go, how your mix changed, streaks, this year vs last year and more) for the app, range and device you pick, in medium, large and extra-large sizes.
 - **One app or all of them, one device or all of them:** choose an app and a device in the widget or the app, or see everything added up.
 - **Charts you choose:** below the widgets, each chart card picks its own type, app and range: where your days go, how your mix changed, every app at a glance, this year vs last year, your week per app, streaks, what goes together, trends and more.
 - **Private by design:** only the numbers per day and each Mac's name go to your own iCloud, in encrypted fields. What you pasted, captured, typed, browsed, wrote or said never leaves the Mac.
