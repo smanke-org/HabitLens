@@ -175,15 +175,22 @@ struct ChartCardView: View {
         }
     }
 
+    @ViewBuilder
     private func appMenu(selection: Binding<String?>, allowAll: Bool) -> some View {
+        #if HABITLENS_MAC_APP
+        AppPopUp(items: (allowAll ? [(nil, "All apps", nil)] : []) + menuApps(selection.wrappedValue).map { ($0.rawValue, $0.name, $0) },
+                 selection: selection)
+            .frame(minWidth: 80, maxWidth: 220)
+        #else
         Picker("App", selection: selection) {
             if allowAll { Text("All apps").tag(String?.none) }
-            ForEach(menuApps(selection.wrappedValue)) { Text($0.name).tag(String?.some($0.rawValue)) }
+            ForEach(menuApps(selection.wrappedValue)) { Label($0.name, systemImage: $0.symbol).tag(String?.some($0.rawValue)) }
         }
         .labelsHidden()
         // Not fixedSize: two long app names plus the chart menu made the header wider than a
         // narrow window, and the card then spilled out under the sidebar.
         .frame(minWidth: 80, maxWidth: 220)
+        #endif
     }
 
     private func menuApps(_ chosen: String?) -> [HabitApp] {

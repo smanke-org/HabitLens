@@ -10,10 +10,8 @@ struct MacContentView: View {
         ScrollView {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 12) {
-                Picker("App", selection: Binding(get: { model.app }, set: { model.app = $0 })) {
-                    Text("All apps").tag(HabitApp?.none)
-                    ForEach(HabitApp.alphabetical) { Text($0.name).tag(HabitApp?.some($0)) }
-                }
+                AppPopUp(items: [(nil, "All apps", nil)] + HabitApp.alphabetical.map { ($0.rawValue, $0.name, $0) },
+                         selection: Binding(get: { model.app?.rawValue }, set: { model.app = $0.map(HabitApp.init(rawValue:)) }))
                 .frame(width: 200)
                 Picker("Device", selection: Binding(get: { model.deviceID }, set: { model.deviceID = $0 })) {
                     Text("All devices").tag(String?.none)

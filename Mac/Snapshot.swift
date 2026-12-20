@@ -15,6 +15,23 @@ import AppKit
 enum Snapshot {
     static func runIfAsked() -> Bool {
         let args = CommandLine.arguments
+        // `--snapshot-app-icons <png>`: the app menu's items as drawn, to check their icons.
+        if let i = args.firstIndex(of: "--snapshot-app-icons"), i + 1 < args.count {
+            let apps = HabitApp.alphabetical
+            let rowHeight: CGFloat = 24
+            let image = NSImage(size: NSSize(width: 260, height: rowHeight * CGFloat(apps.count) + 8), flipped: true) { rect in
+                NSColor.white.setFill(); rect.fill()
+                for (n, app) in apps.enumerated() {
+                    let item = NSMenuItem(title: app.name, action: nil, keyEquivalent: "").showIcon(AppIcons.icon(app))
+                    item.attributedTitle?.draw(at: NSPoint(x: 8, y: 4 + CGFloat(n) * rowHeight))
+                }
+                return true
+            }
+            if let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: args[i + 1]))
+            }
+            exit(0)
+        }
         // `--snapshot-charts <folder>`: every chart at the Charts widget's large size.
         if let i = args.firstIndex(of: "--snapshot-charts"), i + 1 < args.count {
             let folder = URL(fileURLWithPath: args[i + 1], isDirectory: true)

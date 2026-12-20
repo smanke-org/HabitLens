@@ -113,6 +113,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.smanke.HabitLensMac
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) HABITLENS_MAC_APP"
         PRODUCT_NAME: HabitLens
         ENABLE_HARDENED_RUNTIME: YES
   HabitLensMacWidget:
