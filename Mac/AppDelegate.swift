@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MeasuredApps.shared.reloadSyncedChoices()
             FrontTimeTracker.shared.reloadSyncedChoices()
             model.reloadFactors()
+            MenuHub.shared.reload()
         }
         if newInstall { SettingsSync.shared.adoptOnNewInstall() }
         SettingsSync.shared.start()

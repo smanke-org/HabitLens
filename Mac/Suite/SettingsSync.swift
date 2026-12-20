@@ -38,6 +38,7 @@ final class SettingsSync: ObservableObject {
     static let keys: [String] = [
         "showInDock",
         "showInMenuBar",
+        MenuHub.foldKey,
         AppAppearance.key,
         "confirmQuit", UpdatePolicy.key, UpdateInterval.valueKey, UpdateInterval.unitKey,
     ] + MeasuredApps.syncedKeys + FrontTimeTracker.syncedKeys
@@ -50,7 +51,7 @@ final class SettingsSync: ObservableObject {
     /// "at its default" for "missing".
     private static let fallbacks: [String: Any] = {
         var values: [String: Any] = [
-            "showInDock": AppPresence.dockDefault, "showInMenuBar": AppPresence.menuBarDefault,
+            "showInDock": AppPresence.dockDefault, "showInMenuBar": AppPresence.menuBarDefault, MenuHub.foldKey: true,
             AppAppearance.key: AppAppearance.system.rawValue, "confirmQuit": AppSettings.confirmQuitDefault,
         ]
         for key in MeasuredApps.syncedKeys + FrontTimeTracker.syncedKeys { values[key] = false }

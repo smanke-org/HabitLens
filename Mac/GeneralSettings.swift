@@ -4,6 +4,7 @@ import SwiftUI
 /// The apps it measures are in Settings › Apps.
 struct GeneralSettings: View {
     @Bindable var settings = AppSettings.shared
+    @Bindable var hub = MenuHub.shared
     let launchAtLogin: LaunchAtLogin
     private var counting: CountingMode { CountingMode.shared }
 
@@ -57,6 +58,8 @@ struct GeneralSettings: View {
                     .help("A Dock icon whose right-click menu opens Settings.")
                 Toggle("Show in menu bar", isOn: $settings.showInMenuBar)
                     .help("A menu bar icon with Open HabitLens, Refresh, Settings and updates.")
+                Toggle("Put in ToolHUD’s menu while ToolHUD is running", isOn: $hub.foldIntoToolHUD)
+                    .help("ToolHUD shows this menu as a submenu of its own, and HabitLens’s icon leaves the menu bar until ToolHUD quits.")
                 if !settings.showInDock && !settings.showInMenuBar {
                     Caption(AppPresence.hiddenEverywhereNote(appName: "HabitLens", settingsName: "its window"))
                 }

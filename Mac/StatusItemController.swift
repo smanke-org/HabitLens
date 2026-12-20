@@ -16,10 +16,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.autoenablesItems = false
         statusItem.menu = menu
         statusItem.button?.image = NSImage(systemSymbolName: "square.grid.3x3.fill", accessibilityDescription: "HabitLens")
-        statusItem.isVisible = AppPresence.showInMenuBar
+        // Settings can hide the icon, and ToolHUD can take the menu into its own while it runs.
+        statusItem.isVisible = MenuHub.shared.showsOwnIcon
         NotificationCenter.default.addObserver(forName: AppPresence.menuBarDidChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.statusItem.isVisible = AppPresence.showInMenuBar }
+            MainActor.assumeIsolated { self?.statusItem.isVisible = MenuHub.shared.showsOwnIcon }
         }
+        MenuHub.shared.start(menu: { [weak self] in
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            self?.menuNeedsUpdate(menu)
+            return menu
+        }, icon: { [weak self] in self?.statusItem.button?.image })
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
