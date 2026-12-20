@@ -10,6 +10,7 @@ HabitLens is a heat-map widget for iPhone and Mac that shows how you use your Ma
 | ToolHUD | launches |
 | AIAutoComplete | words typed |
 | JumpFolder | folder jumps |
+| M3 Tracker | feet the pointer moved, clicks and keystrokes |
 
 HabitLens for Mac also measures apps that can't send their own counts. Turn them on in its Settings:
 
@@ -34,9 +35,9 @@ HabitLens for Mac also measures apps that can't send their own counts. Turn them
 2. Open HabitLens. It needs macOS 14 or later and your iCloud account.
 3. To add the widget, Control-click the desktop, choose Edit Widgets, and search for HabitLens.
 
-The iPhone app isn't in the App Store yet; build it from source (see below).
+The iPhone app is in App Review for the App Store; until it's out, build it from source (see below).
 
-HabitLens shows counts from these apps, as of these versions: TextLens 1.2.7, PasteLens 1.3.4, SnagAnything 1.4.0, ToolHUD 2.2.3, AIAutoComplete 1.2.0 and JumpFolder 1.0.9.
+HabitLens shows counts from these apps, as of these versions: TextLens 1.2.7, PasteLens 1.3.4, SnagAnything 1.4.0, ToolHUD 2.2.3, AIAutoComplete 1.2.0, JumpFolder 1.0.9 and M3 Tracker 1.17.1.
 
 ## Features
 
