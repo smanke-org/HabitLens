@@ -46,15 +46,18 @@ enum HabitStore {
     static func factors() -> [HabitApp: Double] {
         var out: [HabitApp: Double] = [:]
         for app in HabitApp.allCases {
-            let v = defaults.double(forKey: "secondsSaved.\(app.rawValue)")
+            let v = defaults.double(forKey: factorKey(app))
             out[app] = v > 0 ? v : app.defaultSecondsSaved
         }
         return out
     }
 
     static func setFactor(_ seconds: Double, for app: HabitApp) {
-        defaults.set(seconds, forKey: "secondsSaved.\(app.rawValue)")
+        defaults.set(seconds, forKey: factorKey(app))
     }
+
+    /// Where an app's seconds-saved factor is kept (synced between Macs by HabitLens for Mac).
+    static func factorKey(_ app: HabitApp) -> String { "secondsSaved.\(app.rawValue)" }
 }
 
 extension JSONEncoder {
@@ -111,13 +114,17 @@ enum SampleData {
         case .fluidVoice: 250
         case .zoom: 40
         case .teams: 60
+        case .steps: 7000
+        case .calendar: 4
+        case .photos: 6
+        case .reminders: 3
         case .chromeSites: 0   // a browser shows pages or websites, so the sample shows pages
         case .safariSites: 0
         default: 0
         }
         // Apps "arrive" at different times, so the year shows growth.
         let age = Int(Date.now.timeIntervalSinceReferenceDate / 86_400) - dayNumber
-        let arrival = [400, 380, 260, 330, 150, 60, 400, 400, 400, 400, 400, 400, 200, 120, 300, 300][appIndex]
+        let arrival = [400, 380, 260, 330, 150, 60, 400, 400, 400, 400, 400, 400, 200, 120, 300, 300, 400, 400, 400, 400][appIndex]
         if age > arrival { return 0 }
         let n = base * macFactor * (0.35 + 1.3 * rng.next())
         return Int(n.rounded())

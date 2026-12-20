@@ -22,7 +22,12 @@ struct HabitLensApp: App {
                 }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.refresh() } }
+            if phase == .active {
+                Task {
+                    await PhoneSources.shared.refresh()
+                    await model.refresh()
+                }
+            }
         }
     }
 }

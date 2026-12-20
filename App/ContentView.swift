@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @State private var showingSettings = false
+    @State private var showingPhone = false
 
     var body: some View {
         @Bindable var model = model
@@ -26,12 +27,15 @@ struct ContentView: View {
             .navigationTitle("HabitLens")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button { showingPhone = true } label: { Image(systemName: "iphone") }
+                        .accessibilityLabel("Count on this iPhone")
                     Button { showingSettings = true } label: { Image(systemName: "slider.horizontal.3") }
                         .accessibilityLabel("Time saved settings")
                 }
             }
             .refreshable { await model.refresh() }
             .sheet(isPresented: $showingSettings) { SettingsView() }
+            .sheet(isPresented: $showingPhone, onDismiss: { Task { await model.refresh() } }) { PhoneSourcesView() }
         }
     }
 

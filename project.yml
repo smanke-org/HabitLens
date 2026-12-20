@@ -31,6 +31,10 @@ targets:
           - CFBundleURLSchemes: [habitlens]
         HLCloudKitEnabled: true
         UIBackgroundModes: [remote-notification]
+        NSHealthShareUsageDescription: HabitLens counts your steps per day for its heat map. Only the number per day goes to your iCloud.
+        NSCalendarsFullAccessUsageDescription: HabitLens counts how many timed events you have each day. It never reads what they're called.
+        NSRemindersFullAccessUsageDescription: HabitLens counts how many reminders you complete each day. It never reads what they say.
+        NSPhotoLibraryUsageDescription: HabitLens counts how many photos and videos you take each day. It never looks at them.
     # Two entitlements files: Debug reads the Development CloudKit database, Release
     # (what goes on the iPhone) reads Production, where the released Mac apps write.
     settings:
@@ -83,17 +87,18 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         CFBundleIconFile: AppIcon
         HLCloudKitEnabled: true
+        NSHumanReadableCopyright: "© 2026 Steve Manke. All rights reserved."
     entitlements:
       path: Mac/HabitLensMac.entitlements
       properties:
         com.apple.developer.icloud-container-identifiers: [iCloud.com.smanke.HabitLens]
         com.apple.developer.icloud-services: [CloudKit]
-        com.apple.security.app-sandbox: true
+        # Not sandboxed (1.0.0 was): a Developer ID app that installs its own updates has to
+        # replace itself in /Applications, which a sandboxed app can't. The widget stays
+        # sandboxed. Files the person picks are still kept as bookmarks (Mac/MeasuredApps.swift),
+        # and the sandboxed version's settings are brought over once (Mac/SandboxMigration.swift).
         com.apple.security.network.client: true
         com.apple.security.application-groups: [32CWL275JJ.com.smanke.HabitLens]
-        # Scrivener projects and browser history the person picks, kept as bookmarks.
-        com.apple.security.files.user-selected.read-only: true
-        com.apple.security.files.bookmarks.app-scope: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.smanke.HabitLensMac

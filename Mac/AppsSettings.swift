@@ -1,17 +1,7 @@
 import SwiftUI
 
-/// Settings › General: the apps HabitLens measures on this Mac.
-struct MeasuredAppsSettings: View {
-    var body: some View {
-        TabView {
-            GeneralSettings()
-                .tabItem { Label("General", systemImage: "gearshape") }
-        }
-        .frame(minWidth: 520, idealWidth: 560, minHeight: 360, idealHeight: 440)
-    }
-}
-
-private struct GeneralSettings: View {
+/// Settings › Apps: the apps HabitLens measures on this Mac, and the seconds each action saves.
+struct AppsSettings: View {
     @Environment(AppModel.self) private var model
     private var measured: MeasuredApps { MeasuredApps.shared }
     private var tracker: FrontTimeTracker { FrontTimeTracker.shared }
@@ -81,8 +71,35 @@ private struct GeneralSettings: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            timeSaved
         }
         .formStyle(.grouped)
+    }
+
+    /// The same factors as on iPhone, for the Mac widget's "time saved".
+    private var timeSaved: some View {
+        Section {
+            ForEach(HabitApp.timeSavers) { app in
+                let value = model.factors[app] ?? app.defaultSecondsSaved
+                Stepper(value: Binding(get: { value }, set: { model.setFactor(max(0.1, $0), for: app) }),
+                        step: value < 5 ? 0.1 : 1) {
+                    HStack(spacing: 10) {
+                        Image(systemName: app.symbol).foregroundStyle(app.color).frame(width: 20)
+                        Text(app.name)
+                        Spacer()
+                        Text("\(value, specifier: value < 5 ? "%.1f" : "%.0f") s").monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Button("Reset to Defaults") {
+                for app in HabitApp.timeSavers { model.setFactor(app.defaultSecondsSaved, for: app) }
+            }
+        } header: {
+            Text("Seconds saved per action")
+        } footer: {
+            Text("\"Time saved\" in the widget multiplies each app's counts by these: one paste, capture, scan, launch, folder jump, completed or dictated word.")
+                .foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder

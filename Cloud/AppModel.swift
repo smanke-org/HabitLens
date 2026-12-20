@@ -19,6 +19,12 @@ final class AppModel {
         WidgetData(snapshot: snapshot, app: app, deviceID: deviceID, factors: factors, date: date)
     }
 
+    /// Reads the factors again, after HabitLens for Mac's settings sync adopted another Mac's.
+    func reloadFactors() {
+        factors = HabitStore.factors()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     func setFactor(_ seconds: Double, for app: HabitApp) {
         factors[app] = seconds
         HabitStore.setFactor(seconds, for: app)

@@ -26,12 +26,19 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
     /// Meeting apps: minutes the app had the microphone open, measured by HabitLens for Mac.
     static let zoom = HabitApp(rawValue: "zoom")
     static let teams = HabitApp(rawValue: "teams")
+    /// Counted on the iPhone itself.
+    static let steps = HabitApp(rawValue: "steps")
+    static let calendar = HabitApp(rawValue: "calendar")
+    static let photos = HabitApp(rawValue: "photos")
+    static let reminders = HabitApp(rawValue: "reminders")
+    /// Logged with "Log to HabitLens": "log_" plus a hash of the habit's name.
+    static let loggedPrefix = "log_"
     /// A browser counted by different websites a day instead of pages (one or the other).
     static let chromeSites = HabitApp(rawValue: "chromeSites")
     static let safariSites = HabitApp(rawValue: "safariSites")
 
     static let known: [HabitApp] = [.pasteLens, .snagAnything, .textLens, .toolHUD, .aiAutoComplete, .jumpFolder,
-                                    .scrivener, .chrome, .chromeSites, .safari, .safariSites, .messages, .cotypist, .fluidVoice, .zoom, .teams]
+                                    .scrivener, .chrome, .chromeSites, .safari, .safariSites, .messages, .cotypist, .fluidVoice, .zoom, .teams, .steps, .calendar, .photos, .reminders]
 
     /// The known apps, then every picked app HabitLens has heard of, by name.
     static var allCases: [HabitApp] {
@@ -44,6 +51,15 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
     /// A picked app, counted in minutes in front. Its key is "front_" plus a hash of its
     /// bundle ID, so the one field iCloud stores unencrypted never names the app.
     var isTimeInFront: Bool { rawValue.hasPrefix(TimeInFront.prefix) }
+
+    /// A habit logged on the iPhone (Shortcuts action or the + button).
+    var isLogged: Bool { rawValue.hasPrefix(HabitApp.loggedPrefix) }
+
+    /// Counted on the iPhone (Health, Calendar, Photos, Reminders).
+    var isPhone: Bool { [.steps, .calendar, .photos, .reminders].contains(self) }
+
+    /// Named by the person rather than built in: a timed app or a logged habit.
+    var isNamed: Bool { isTimeInFront || isLogged }
 
     /// Measured by HabitLens for Mac from the app's own files.
     var isMeasured: Bool { [.scrivener, .chrome, .safari, .messages, .cotypist, .fluidVoice, .chromeSites, .safariSites].contains(self) }
@@ -66,7 +82,7 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
     }
 
     /// Whether a count saves time (a paste does; a word written or a page visited doesn't).
-    var savesTime: Bool { (!isMeasured && !isTimeInFront && !isMeeting) || self == .cotypist || self == .fluidVoice }
+    var savesTime: Bool { (!isMeasured && !isNamed && !isMeeting && !isPhone) || self == .cotypist || self == .fluidVoice }
 
     /// The apps whose counts feed "time saved".
     static var timeSavers: [HabitApp] { known.filter(\.savesTime) }
@@ -87,6 +103,10 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
         case .fluidVoice: "FluidVoice"
         case .zoom: "Zoom"
         case .teams: "Microsoft Teams"
+        case .steps: "Steps"
+        case .calendar: "Calendar"
+        case .photos: "Photos"
+        case .reminders: "Reminders"
         case .chromeSites: "Chrome websites"
         case .safariSites: "Safari websites"
         default: TimeInFront.names()[rawValue] ?? "App"
@@ -109,8 +129,12 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
         case .cotypist: "words"
         case .fluidVoice: "words dictated"
         case .zoom, .teams: "min in meetings"
+        case .steps: "steps"
+        case .calendar: "events"
+        case .photos: "photos"
+        case .reminders: "completed"
         case .chromeSites, .safariSites: "websites"
-        default: "min in front"
+        default: isLogged ? "times" : "min in front"
         }
     }
 
@@ -130,9 +154,13 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
         case .fluidVoice: "waveform"
         case .zoom: "video"
         case .teams: "person.2.wave.2"
+        case .steps: "figure.walk"
+        case .calendar: "calendar"
+        case .photos: "photo"
+        case .reminders: "checklist"
         case .chromeSites: "globe.americas"
         case .safariSites: "safari.fill"
-        default: "clock"
+        default: isLogged ? "plus.circle" : "clock"
         }
     }
 
@@ -152,6 +180,10 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
         case .fluidVoice: Color(red: 0.55, green: 0.35, blue: 0.90)
         case .zoom: Color(red: 0.18, green: 0.45, blue: 0.98)
         case .teams: Color(red: 0.36, green: 0.36, blue: 0.75)
+        case .steps: Color(red: 0.98, green: 0.32, blue: 0.40)
+        case .calendar: Color(red: 0.95, green: 0.25, blue: 0.22)
+        case .photos: Color(red: 0.98, green: 0.65, blue: 0.10)
+        case .reminders: Color(red: 0.25, green: 0.55, blue: 0.98)
         case .chromeSites: Color(red: 0.16, green: 0.38, blue: 0.80)
         case .safariSites: Color(red: 0.10, green: 0.58, blue: 0.70)
         default: Color(hue: hashHue, saturation: 0.55, brightness: 0.85)
@@ -189,7 +221,7 @@ enum TimeInFront {
     static func names() -> [String: String] { lock.withLock { registry } }
 
     static func register(_ key: String, name: String) {
-        guard key.hasPrefix(prefix), !name.isEmpty else { return }
+        guard key.hasPrefix(prefix) || key.hasPrefix(HabitApp.loggedPrefix), !name.isEmpty else { return }
         lock.withLock { registry[key] = name }
     }
 

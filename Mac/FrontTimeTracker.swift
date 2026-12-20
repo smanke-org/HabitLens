@@ -61,10 +61,24 @@ final class FrontTimeTracker {
         .teams: ["com.microsoft.teams"],
     ]
 
-    func meetingOn(_ app: HabitApp) -> Bool { defaults.bool(forKey: "meeting.\(app.rawValue)") }
+    func meetingOn(_ app: HabitApp) -> Bool { defaults.bool(forKey: Self.meetingKey(app)) }
+
+    private static func meetingKey(_ app: HabitApp) -> String { "meeting.\(app.rawValue)" }
+
+    /// Which meeting apps are counted: synced between Macs (`SettingsSync`). The timed apps
+    /// and every minute counted stay on this Mac.
+    static var syncedKeys: [String] { HabitApp.known.filter(\.isMeeting).map(meetingKey) }
+
+    /// Settings sync wrote another Mac's choices: a meeting app turned off there stops here
+    /// and removes this Mac's record, as if it had been turned off here.
+    func reloadSyncedChoices() {
+        for app in HabitApp.known where app.isMeeting && !meetingOn(app) && meetingSeconds[app.rawValue] != nil {
+            setMeeting(app, on: false)
+        }
+    }
 
     func setMeeting(_ app: HabitApp, on: Bool) {
-        defaults.set(on, forKey: "meeting.\(app.rawValue)")
+        defaults.set(on, forKey: Self.meetingKey(app))
         if !on {
             meetingSeconds[app.rawValue] = nil
             save()

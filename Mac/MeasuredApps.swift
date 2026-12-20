@@ -13,8 +13,9 @@ let measuredLog = Logger(subsystem: "com.smanke.HabitLensMac", category: "measur
 /// reads their files once the person picks them, works out a count per day, and publishes
 /// it to CloudKit exactly like a publishing app would, so the iPhone sees no difference.
 ///
-/// The app is sandboxed, so every file comes from an open panel and is kept as a
-/// security-scoped bookmark. Only per-day numbers leave the Mac.
+/// Every file comes from an open panel and is kept as a bookmark (security-scoped where it
+/// can be: earlier versions were sandboxed, and their bookmarks still resolve). Bookmarks
+/// describe this Mac's files, so they never sync. Only per-day numbers leave the Mac.
 @Observable
 @MainActor
 final class MeasuredApps {
@@ -37,6 +38,32 @@ final class MeasuredApps {
 
     private init() {
         for app in HabitApp.known where app.isMeasured && !app.isSitesCount && !app.isMeeting { locations[app] = resolve(app) }
+        for app in Self.browsers { sitesSeen[app] = countsSites(app) }
+    }
+
+    /// The apps that can count pages or different websites.
+    private static var browsers: [HabitApp] { HabitApp.known.filter { $0.sitesCounterpart != nil && !$0.isSitesCount } }
+
+    /// Pages or websites, per browser: synced between Macs (`SettingsSync`), unlike the files.
+    static var syncedKeys: [String] { browsers.map(sitesKey) }
+    private static func sitesKey(_ app: HabitApp) -> String { "measured.\(app.rawValue).sites" }
+
+    /// The pages-or-websites choice as last acted on, to notice one another Mac made.
+    private var sitesSeen: [HabitApp: Bool] = [:]
+
+    /// Settings sync wrote another Mac's choices: a browser that changed between pages and
+    /// websites drops the record it sent under the old key and counts again.
+    func reloadSyncedChoices() {
+        for app in Self.browsers {
+            let now = countsSites(app)
+            guard let before = sitesSeen[app], before != now else { continue }
+            sitesSeen[app] = now
+            let oldKey = before ? (app.sitesCounterpart ?? app) : app
+            if isOn(app) { deleteRecord(oldKey) }
+            lastSent[oldKey] = nil
+            status[app] = nil
+            if isOn(app) { Task { await refresh(only: app) } }
+        }
     }
 
     // MARK: Turning apps on and off
@@ -84,10 +111,7 @@ final class MeasuredApps {
         let response = panel.runModal()
         measuredLog.notice("choose \(app.rawValue, privacy: .public): response \(response.rawValue) urls \(panel.urls.map(\.path), privacy: .public)")
         guard response == .OK, !panel.urls.isEmpty else { return }
-        let bookmarks = panel.urls.compactMap {
-            try? $0.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
-                                 includingResourceValuesForKeys: nil, relativeTo: nil)
-        }
+        let bookmarks = panel.urls.compactMap(Self.bookmark)
         defaults.set(bookmarks, forKey: key(app))
         locations[app] = panel.urls
         lastSent[app] = nil
@@ -111,16 +135,28 @@ final class MeasuredApps {
 
     private func key(_ app: HabitApp) -> String { "measured.\(app.rawValue).bookmarks" }
 
+    /// A read-only security-scoped bookmark, or a plain one if the system won't make that
+    /// (HabitLens isn't sandboxed, so a plain bookmark reads the files just as well).
+    private static func bookmark(_ url: URL) -> Data? {
+        (try? url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
+                               includingResourceValuesForKeys: nil, relativeTo: nil))
+            ?? (try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil))
+    }
+
     private func resolve(_ app: HabitApp) -> [URL] {
         let stored = defaults.array(forKey: key(app)) as? [Data] ?? []
         var fresh: [Data] = []
         var urls: [URL] = []
         for data in stored {
             var stale = false
-            guard let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale) else { continue }
+            // Security-scoped first (what the sandboxed versions saved), then plain.
+            guard let url = (try? URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale))
+                    ?? (try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)) else {
+                measuredLog.error("\(app.rawValue, privacy: .public): a bookmark no longer resolves")
+                continue
+            }
             urls.append(url)
-            fresh.append(stale ? ((try? url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
-                                                         includingResourceValuesForKeys: nil, relativeTo: nil)) ?? data) : data)
+            fresh.append(stale ? (Self.bookmark(url) ?? data) : data)
         }
         if fresh != stored { defaults.set(fresh, forKey: key(app)) }
         return urls
@@ -138,7 +174,7 @@ final class MeasuredApps {
     }
 
     /// Whether a browser is counted by different websites rather than pages.
-    func countsSites(_ app: HabitApp) -> Bool { defaults.bool(forKey: "measured.\(app.rawValue).sites") }
+    func countsSites(_ app: HabitApp) -> Bool { defaults.bool(forKey: Self.sitesKey(app)) }
 
     /// The key a browser's counts go out under: its own, or its websites count.
     func publishedKey(_ app: HabitApp) -> HabitApp {
@@ -149,7 +185,8 @@ final class MeasuredApps {
         guard on != countsSites(app) else { return }
         deleteRecord(publishedKey(app))
         lastSent[publishedKey(app)] = nil
-        defaults.set(on, forKey: "measured.\(app.rawValue).sites")
+        defaults.set(on, forKey: Self.sitesKey(app))
+        sitesSeen[app] = on
         status[app] = nil
         Task { await refresh(only: app) }
     }
@@ -204,6 +241,7 @@ final class MeasuredApps {
     }
 
     nonisolated static func count(_ app: HabitApp, in urls: [URL], sites: Bool = false) throws -> [String: Int] {
+        // Only bookmarks made while sandboxed carry a scope; plain URLs read without one.
         let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
         defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
         switch app {
@@ -232,7 +270,7 @@ final class MeasuredApps {
         (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? Host.current().localizedName ?? "Mac"
     }
 
-    /// The real home folder, not the sandbox container's.
+    /// The real home folder (also right when run sandboxed, where the home folder is the container's).
     nonisolated static var realHome: URL {
         if let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir { return URL(fileURLWithPath: String(cString: dir)) }
         return FileManager.default.homeDirectoryForCurrentUser

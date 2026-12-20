@@ -1,70 +1,7 @@
 import SwiftUI
-import WidgetKit
 
-/// The Mac host for the HabitLens widget: fetches the counts, previews every size, and
-/// explains how to add the widget to the desktop or Notification Center.
-@main
-struct HabitLensMacApp: App {
-    @State private var model = AppModel()
-
-    init() {
-        // `HabitLens --snapshot <path.png> [light|dark]` renders the window to a picture and
-        // quits, for checking the layout without capturing the screen.
-        let args = CommandLine.arguments
-        // `HabitLens --dump` prints every published record read from iCloud as JSON and quits.
-        if args.contains("--dump") {
-            Task.detached {
-                FileHandle.standardError.write(Data("fetching from \(HabitRecord.containerID)…\n".utf8))
-                do {
-                    let devices = try await HabitCloud.shared.fetchAll()
-                    let data = try JSONEncoder.habit.encode(devices.sorted { $0.app.rawValue < $1.app.rawValue })
-                    print(String(decoding: data, as: UTF8.self))
-                    exit(0)
-                } catch {
-                    print("error: \(error)")
-                    exit(1)
-                }
-            }
-            dispatchMain()
-        }
-        if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
-            let dark = args.dropFirst(i + 2).first == "dark"
-            MainActor.assumeIsolated { Self.snapshot(to: URL(fileURLWithPath: args[i + 1]), dark: dark) }
-            exit(0)
-        }
-    }
-
-    @MainActor
-    private static func snapshot(to url: URL, dark: Bool) {
-        let renderer = ImageRenderer(content: MacContentView()
-            .environment(AppModel())
-            .background(dark ? Color(white: 0.12) : Color(white: 0.96))
-            .environment(\.colorScheme, dark ? .dark : .light))
-        renderer.scale = 2
-        guard let image = renderer.cgImage else { return }
-        let rep = NSBitmapImageRep(cgImage: image)
-        try? rep.representation(using: .png, properties: [:])?.write(to: url)
-    }
-
-    var body: some Scene {
-        WindowGroup("HabitLens") {
-            MacContentView()
-                .environment(model)
-                .task {
-                    MeasuredApps.shared.start()
-                    FrontTimeTracker.shared.start()
-                    await model.refresh()
-                }
-        }
-        .windowResizability(.contentSize)
-
-        Settings {
-            MeasuredAppsSettings()
-                .environment(model)
-        }
-    }
-}
-
+/// The HabitLens window: fetches the counts, previews every size, and explains how to add the
+/// widget to the desktop or Notification Center. The app itself starts in main.swift.
 struct MacContentView: View {
     @Environment(AppModel.self) private var model
 
@@ -83,7 +20,7 @@ struct MacContentView: View {
                 }
                 .frame(width: 200)
                 Spacer()
-                SettingsLink { Label("Add Apps…", systemImage: "plus") }
+                Button { SettingsWindow.shared.show(tab: "Apps") } label: { Label("Add Apps…", systemImage: "plus") }
                     .help("Count Scrivener, Chrome, Safari, Messages and Cotypist, or time any other app")
                 if model.snapshot.isSample {
                     Text("Sample data").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
@@ -113,8 +50,10 @@ struct MacContentView: View {
                 }
             }
 
-            if !model.status.isEmpty {
+            HStack {
                 Text(model.status).font(.footnote).foregroundStyle(.secondary)
+                Spacer()
+                HelpButton(topic: "getting-started").fixedSize()
             }
         }
         .padding(24)
