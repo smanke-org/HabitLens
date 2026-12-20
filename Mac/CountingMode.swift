@@ -67,25 +67,37 @@ final class CountingMode {
     static var isInstalled: Bool { Bundle.main.bundlePath.hasPrefix("/Applications/") }
 
     func set(_ new: Mode) {
+        Diagnostics.note("counting mode: \(mode.rawValue) → \(new.rawValue)")
         guard new == .whileOpen || Self.isInstalled else {
             Diagnostics.note("counting mode: not registering \(Bundle.main.bundlePath), which isn't in /Applications")
             return refresh()
         }
         // Turn the other one off first, so the two never run at once.
+        // Only unregister what is on: macOS 27 reports a never-registered item as .notFound,
+        // and unregistering that throws "Operation not permitted" (1.0.2 stopped there).
+        if new != .agent, Self.isOn(agentService.status) {
+            do { try agentService.unregister() } catch { Diagnostics.note("agent unregister failed: \(error.localizedDescription)") }
+        }
+        if new != .openAtLogin, Self.isOn(SMAppService.mainApp.status) {
+            do { try SMAppService.mainApp.unregister() } catch { Diagnostics.note("login item unregister failed: \(error.localizedDescription)") }
+        }
         do {
-            if new != .agent, agentService.status != .notRegistered { try agentService.unregister() }
-            if new != .openAtLogin, SMAppService.mainApp.status != .notRegistered { try SMAppService.mainApp.unregister() }
             if new == .agent { try agentService.register() }
             if new == .openAtLogin { try SMAppService.mainApp.register() }
         } catch {
             Diagnostics.note("counting mode \(new.rawValue) failed: \(error.localizedDescription)")
         }
         refresh()
+        Diagnostics.note("counting mode now \(mode.rawValue) (agent \(agentService.status.rawValue), login item \(SMAppService.mainApp.status.rawValue))")
         // The agent takes a moment to start; check again so the window stops counting.
         Task {
             try? await Task.sleep(for: .seconds(3))
             refresh()
         }
+    }
+
+    private static func isOn(_ status: SMAppService.Status) -> Bool {
+        status == .enabled || status == .requiresApproval
     }
 
     func openLoginItemsSettings() { SMAppService.openSystemSettingsLoginItems() }

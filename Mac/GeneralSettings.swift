@@ -18,10 +18,21 @@ struct GeneralSettings: View {
                     .help("Quitting HabitLens asks first, so a stray ⌘Q doesn't stop it counting timed apps and meetings.")
             }
             Section {
-                Picker("Keep counting", selection: Binding(get: { counting.mode }, set: { counting.set($0) })) {
-                    ForEach(CountingMode.Mode.allCases) { Text($0.name).tag($0) }
+                // Plain buttons, not a radio-group Picker: in 1.0.2 the Picker's clicks never
+                // reached its binding inside this grouped Form.
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Keep counting")
+                    ForEach(CountingMode.Mode.allCases) { option in
+                        Button {
+                            counting.set(option)
+                        } label: {
+                            Label(option.name, systemImage: counting.mode == option ? "largecircle.fill.circle" : "circle")
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(counting.mode == option ? .isSelected : [])
+                    }
                 }
-                .pickerStyle(.radioGroup)
                 .disabled(!CountingMode.isInstalled && counting.mode == .whileOpen)
                 Caption(counting.mode.detail)
                 if counting.mode == .agent {
