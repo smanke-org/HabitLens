@@ -79,7 +79,10 @@ struct HabitProvider: AppIntentTimelineProvider {
 
     private func entry(for configuration: HabitConfiguration) -> HabitEntry {
         let id = configuration.mac
-        return entry(app: configuration.app.flatMap(HabitApp.init(rawValue:)), deviceID: id == MacOptions.allMacsID ? nil : id, snapshot: HabitStore.load())
+        // "all" is All apps. HabitApp takes any string (timed apps), so it must be caught
+        // here: as an app it showed "App" with nothing counted (1.0.4 and before).
+        let app = configuration.app.flatMap { $0 == AppOptions.allAppsID || $0.isEmpty ? nil : HabitApp(rawValue: $0) }
+        return entry(app: app, deviceID: id == MacOptions.allMacsID ? nil : id, snapshot: HabitStore.load())
     }
 
     private func entry(app: HabitApp?, deviceID: String?, snapshot: HabitSnapshot) -> HabitEntry {
