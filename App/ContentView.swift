@@ -8,6 +8,7 @@ struct ContentView: View {
     var body: some View {
         @Bindable var model = model
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     filters
@@ -15,14 +16,26 @@ struct ContentView: View {
                     yearCard
                     if let day = model.selected { DayCard(date: day) }
                     rhythmCard
-                    appsCard
-                    ChartsSection(snapshot: model.snapshot, deviceID: model.deviceID)
-                    widgetsCard
-                    if !model.status.isEmpty {
+                    appsCard.id("apps")
+                    ChartsSection(snapshot: model.snapshot, deviceID: model.deviceID).id("charts")
+                    widgetsCard.id("widgets")
+                    if !model.status.isEmpty && !CommandLine.arguments.contains("-shot") {
                         Text(model.status).font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 .padding()
+            }
+            .onAppear {
+                #if DEBUG
+                // App Store screenshots: `-shot charts|widgets|apps|phone` opens on that part.
+                if let i = CommandLine.arguments.firstIndex(of: "-shot"), i + 1 < CommandLine.arguments.count {
+                    let target = CommandLine.arguments[i + 1]
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                        if target == "phone" { showingPhone = true } else { proxy.scrollTo(target, anchor: .top) }
+                    }
+                }
+                #endif
+            }
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("HabitLens")
@@ -61,7 +74,7 @@ struct ContentView: View {
                 FilterChip(text: model.snapshot.macs.first { $0.id == model.deviceID }?.name ?? "All devices", color: nil)
             }
             Spacer()
-            if model.snapshot.isSample {
+            if model.snapshot.isSample && !CommandLine.arguments.contains("-shot") {
                 Text("Sample data").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             }
         }

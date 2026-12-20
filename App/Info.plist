@@ -37,6 +37,8 @@
 	<string>HabitLens counts how many timed events you have each day. It never reads what they're called.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>HabitLens counts your steps per day for its heat map. Your steps stay on this iPhone and never go to iCloud.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>HabitLens never writes to Health. It only reads your steps per day.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>HabitLens counts how many photos and videos you take each day. It never looks at them.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
@@ -50,6 +52,13 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 </dict>
 </plist>
