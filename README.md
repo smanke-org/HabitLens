@@ -41,7 +41,9 @@ HabitLens shows counts from these apps, as of these versions: TextLens 1.2.7, Pa
 
 ## Features
 
-<p><img src="docs/images/app.jpg" width="300" alt="HabitLens on iPhone: streak, a year of days as a heat map, and the weekly rhythm"> <img src="docs/images/home-widget.jpg" width="300" alt="The HabitLens widget on the iPhone Home Screen"></p>
+<p><img src="docs/images/mac-window.jpg" width="420" alt="HabitLens for Mac: heat map, widgets and charts"></p>
+
+<p><img src="docs/images/charts.jpg" width="260" alt="Charts on iPhone, each with its own type"> <img src="docs/images/apps.jpg" width="260" alt="The last 30 days, app by app, on iPhone"> <img src="docs/images/home-widget.jpg" width="260" alt="The HabitLens widget on the iPhone Home Screen"></p>
 
 <sub>Shown with sample data.</sub>
 
