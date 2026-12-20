@@ -266,6 +266,20 @@ struct ChartContent: View {
 
 // MARK: - Charts
 
+/// An app's icon beside its name in a chart: the real icon in the Mac app when it's
+/// installed, otherwise (and in widgets and on iPhone) the app's symbol in its color.
+struct AppIconView: View {
+    var app: HabitApp
+    var size: CGFloat = 16
+    var body: some View {
+        #if HABITLENS_MAC_APP
+        Image(nsImage: AppIcons.icon(app)).resizable().scaledToFit().frame(width: size, height: size)
+        #else
+        Image(systemName: app.symbol).font(.system(size: size * 0.75)).foregroundStyle(app.color).frame(width: size, height: size)
+        #endif
+    }
+}
+
 extension Array {
     /// The `limit` elements with the highest `score`, in their original order; all if nil.
     func limitedToMostUsed(_ limit: Int?, score: (Element) -> Int) -> [Element] {
@@ -401,7 +415,10 @@ struct StreaksChart: View {
         VStack(spacing: 6) {
             ForEach(names, id: \.self) { name in
                 HStack(spacing: 8) {
-                    Text(name).font(.caption).lineLimit(1).frame(width: 110, alignment: .leading)
+                    HStack(spacing: 5) {
+                        if let app = (app.map { [$0] } ?? snapshot.activeApps).first(where: { $0.name == name }) { AppIconView(app: app) }
+                        Text(name).font(.caption).lineLimit(1)
+                    }.frame(width: 130, alignment: .leading)
                     GeometryReader { geo in
                         let span = Date.now.timeIntervalSince(start)
                         ZStack(alignment: .leading) {
@@ -607,7 +624,10 @@ struct GlanceChart: View {
             ForEach(rows, id: \.0) { app, values in
                 let avg = values.reduce(0, +) / max(1, values.count)
                 HStack(spacing: 8) {
-                    Text(app.name).font(.caption).lineLimit(1).frame(width: 110, alignment: .leading)
+                    HStack(spacing: 5) {
+                        AppIconView(app: app)
+                        Text(app.name).font(.caption).lineLimit(1)
+                    }.frame(width: 130, alignment: .leading)
                     Chart(Array(values.enumerated()), id: \.offset) { i, v in
                         LineMark(x: .value("Day", i), y: .value("Count", v))
                             .foregroundStyle(app.color)
@@ -695,7 +715,10 @@ struct WeekdaysChart: View {
             ForEach(rows, id: \.0) { app, avgs in
                 let top = max(avgs.max() ?? 1, 0.0001)
                 GridRow {
-                    Text(app.name).font(.caption).lineLimit(1).frame(width: 110, alignment: .leading)
+                    HStack(spacing: 5) {
+                        AppIconView(app: app)
+                        Text(app.name).font(.caption).lineLimit(1)
+                    }.frame(width: 130, alignment: .leading)
                     ForEach(order, id: \.self) { i in
                         RoundedRectangle(cornerRadius: 3)
                             .fill(avgs[i] <= 0 ? Color.secondary.opacity(0.12) : app.color.opacity(0.2 + 0.8 * avgs[i] / top))
