@@ -14,8 +14,8 @@ import AppKit
 
 let textColor = NSColor.black
 
-/// Faint chart lines behind the symbol (0 = none). `ICON_CHART=n` picks one for previews.
-let chartVariant = Int(ProcessInfo.processInfo.environment["ICON_CHART"] ?? "") ?? 0
+/// Faint chart lines behind the symbol (1 = week strip, the one in use; 0 = none). `ICON_CHART=n` picks one for previews.
+let chartVariant = Int(ProcessInfo.processInfo.environment["ICON_CHART"] ?? "") ?? 1
 
 func drawChartBackground(variant: Int, in t: CGRect, ctx: CGContext) {
     guard variant > 0 else { return }
@@ -27,11 +27,14 @@ func drawChartBackground(variant: Int, in t: CGRect, ctx: CGContext) {
     ctx.setLineCap(.round); ctx.setLineJoin(.round)
     switch variant {
     case 1: // week strip
-        let tops: [CGFloat] = [0.30, 0.42, 0.36, 0.55, 0.68, 0.62, 0.85]
-        ctx.setFillColor(soft)
+        // Inset from every edge, so the bars float inside the tile.
+        let tops: [CGFloat] = [0.30, 0.42, 0.36, 0.55, 0.68, 0.62, 0.84]
+        let inset = s * 0.09, step = (s - inset * 2) / 7, w = step * 0.68
+        ctx.setFillColor(NSColor.white.withAlphaComponent(0.18).cgColor)
         for (i, top) in tops.enumerated() {
-            let w = s * 0.09, x = t.minX + s * 0.08 + CGFloat(i) * s * 0.125
-            ctx.addPath(CGPath(roundedRect: CGRect(x: x, y: t.minY, width: w, height: top * s), cornerWidth: w / 2, cornerHeight: w / 2, transform: nil))
+            let x = t.minX + inset + CGFloat(i) * step + (step - w) / 2
+            let h = (top - 0.09) * s
+            ctx.addPath(CGPath(roundedRect: CGRect(x: x, y: t.minY + inset, width: w, height: h), cornerWidth: w / 2, cornerHeight: w / 2, transform: nil))
         }
         ctx.fillPath()
     case 2: // sparkline
