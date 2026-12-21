@@ -96,11 +96,21 @@ extension JSONDecoder {
 enum SampleData {
     static let macs = [("sample-studio", "Mac Studio"), ("sample-air", "MacBook Air")]
 
+    /// The App Store build can't count Safari, Messages or Audible, so its sample (and its
+    /// screenshots) leave them out.
+    static func shows(_ app: HabitApp) -> Bool {
+        #if APPSTORE
+        return ![.safari, .safariSites, .messages, .audible, .audibleBooks].contains(app)
+        #else
+        return true
+        #endif
+    }
+
     static func snapshot(today: Date = .now, calendar: Calendar = .current) -> HabitSnapshot {
         let start = calendar.startOfDay(for: today)
         var devices: [DeviceCounts] = []
         for (m, mac) in macs.enumerated() {
-            for (a, app) in HabitApp.known.enumerated() {
+            for (a, app) in HabitApp.known.enumerated() where SampleData.shows(app) {
                 var days: [String: Int] = [:]
                 for i in 0..<400 {
                     let date = calendar.date(byAdding: .day, value: -i, to: start)!

@@ -66,7 +66,9 @@ enum ChartCardStore {
     static let changedRemotely = Notification.Name("HabitLens.chartCardsChangedRemotely")
 
     static func load() -> [ChartCard] {
-        if let data = HabitStore.defaults.data(forKey: key), let cards = try? JSONDecoder().decode([ChartCard].self, from: data) {
+        // HL_DEFAULT_CHARTS=1: the default cards, for screenshots, whatever this Mac has saved.
+        if ProcessInfo.processInfo.environment["HL_DEFAULT_CHARTS"] == nil,
+           let data = HabitStore.defaults.data(forKey: key), let cards = try? JSONDecoder().decode([ChartCard].self, from: data) {
             return cards
         }
         return [ChartCard(kind: .stackedWeeks), ChartCard(kind: .glance, days: 91), ChartCard(kind: .mix, days: 365),

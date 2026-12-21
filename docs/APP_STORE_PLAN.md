@@ -45,7 +45,7 @@ Still untested:
 - The full SettingsSync adopt/upload between two Macs.
 - Picking files in the sandboxed app's UI. This worked in 1.0.0.
 
-Bundle ID decided: keep `com.smanke.HabitLensMac`.
+Bundle ID decided: keep `com.smanke.HabitLensMac`. Price decided: free.
 
 ## Decisions for you
 
