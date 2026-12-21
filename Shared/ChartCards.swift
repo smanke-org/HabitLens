@@ -52,6 +52,23 @@ struct ChartCard: Codable, Identifiable, Hashable {
     var app: String?
     var other: String?
     var days: Int = 182
+    /// Spans two columns when the Charts page has room for two or more.
+    var wide = false
+
+    init(id: UUID = UUID(), kind: ChartKind, app: String? = nil, other: String? = nil, days: Int = 182, wide: Bool = false) {
+        self.id = id; self.kind = kind; self.app = app; self.other = other; self.days = days; self.wide = wide
+    }
+
+    // Cards saved before `wide` existed (and by older versions on other devices) have no such key.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        kind = try c.decode(ChartKind.self, forKey: .kind)
+        app = try c.decodeIfPresent(String.self, forKey: .app)
+        other = try c.decodeIfPresent(String.self, forKey: .other)
+        days = try c.decodeIfPresent(Int.self, forKey: .days) ?? 182
+        wide = try c.decodeIfPresent(Bool.self, forKey: .wide) ?? false
+    }
 
     static let ranges: [(days: Int, name: String)] = [(30, "30 days"), (91, "3 months"), (182, "6 months"), (365, "1 year")]
 }
@@ -78,11 +95,24 @@ enum ChartCardStore {
     }
 
     static func save(_ cards: [ChartCard]) {
-        guard let data = try? JSONEncoder().encode(cards), data != HabitStore.defaults.data(forKey: key) else { return }
+        if saveLocal(cards) { push() }
+    }
+
+    /// Keeps the cards on this device; true when they changed.
+    @discardableResult
+    static func saveLocal(_ cards: [ChartCard]) -> Bool {
+        guard let data = try? JSONEncoder().encode(cards), data != HabitStore.defaults.data(forKey: key) else { return false }
         HabitStore.defaults.set(data, forKey: key)
         HabitStore.defaults.set(Date.now, forKey: updatedKey)
+        return true
+    }
+
+    /// Sends this device's cards to iCloud for the other devices.
+    static func push() {
         #if !WIDGET_EXTENSION
-        if HabitCloud.isEnabled { Task { await HabitCloud.shared.saveChartCards(data) } }
+        if HabitCloud.isEnabled, let data = HabitStore.defaults.data(forKey: key) {
+            Task { await HabitCloud.shared.saveChartCards(data) }
+        }
         #endif
     }
 
@@ -97,12 +127,24 @@ enum ChartCardStore {
     }
 }
 
-/// The Charts page: a column (or grid) of cards, each with its own chart type and data.
+/// The Charts page: cards packed into as many columns as fit (each card drops into the shortest
+/// column), in the user's order. Drag a card to move it; the order syncs like the cards do.
 struct ChartsSection: View {
     var snapshot: HabitSnapshot
     var deviceID: String?
-    var columns = 1
+    /// The narrowest a column may get before the page uses one column fewer.
+    var minColumnWidth: CGFloat = 340
+    static let spacing: CGFloat = 12
+    static let maxColumns = 6
     @State private var cards = ChartCardStore.load()
+    @State private var width: CGFloat = 0
+    @State private var dragging: UUID?
+    @State private var pendingSave: Task<Void, Never>?
+
+    private var columns: Int {
+        guard width > 0 else { return 1 }
+        return min(Self.maxColumns, max(1, Int((width + Self.spacing) / (minColumnWidth + Self.spacing))))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -118,18 +160,55 @@ struct ChartsSection: View {
                 }
                 .fixedSize()
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: columns), spacing: 12) {
+            MasonryLayout(columns: columns, spacing: Self.spacing) {
                 ForEach($cards) { $card in
-                    ChartCardView(card: $card, snapshot: snapshot, deviceID: deviceID) {
-                        cards.removeAll { $0.id == card.id }
+                    let index = cards.firstIndex { $0.id == card.id } ?? 0
+                    ChartCardView(card: $card, snapshot: snapshot, deviceID: deviceID, columns: columns,
+                                  position: (index, cards.count), onMove: { move(card.id, to: $0) }) {
+                        withAnimation(.snappy) { cards.removeAll { $0.id == card.id } }
                     }
+                    .layoutValue(key: WideCard.self, value: card.wide)
+                    .opacity(dragging == card.id ? 0.4 : 1)
+                    .onDrag {
+                        dragging = card.id
+                        return NSItemProvider(object: card.id.uuidString as NSString)
+                    }
+                    .onDrop(of: [.text], delegate: CardDropDelegate(target: card.id, dragging: $dragging) { move($0, to: index) })
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // A drop on the gaps between cards (or a drag that ends anywhere in the page) still ends the drag.
+            .onDrop(of: [.text], isTargeted: nil) { _ in dragging = nil; return true }
         }
-        .onChange(of: cards) { _, new in ChartCardStore.save(new) }
+        .onChange(of: cards) { _, new in
+            // Saved here at once; sent to iCloud once a drag or a run of changes settles.
+            guard ChartCardStore.saveLocal(new) else { return }
+            pendingSave?.cancel()
+            pendingSave = Task {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                ChartCardStore.push()
+                pendingSave = nil
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: ChartCardStore.changedRemotely)) { _ in
+            guard dragging == nil else { return }
             let fresh = ChartCardStore.load()
-            if fresh != cards { cards = fresh }
+            if fresh != cards { withAnimation(.snappy) { cards = fresh } }
+        }
+        .onDisappear {
+            if pendingSave != nil { pendingSave?.cancel(); pendingSave = nil; ChartCardStore.push() }
+        }
+    }
+
+    /// Moves a card to `index` in the order (its index after the move).
+    private func move(_ id: UUID, to index: Int) {
+        guard let from = cards.firstIndex(where: { $0.id == id }) else { return }
+        let to = max(0, min(index, cards.count - 1))
+        guard from != to else { return }
+        withAnimation(.snappy) {
+            let card = cards.remove(at: from)
+            cards.insert(card, at: to)
         }
     }
 
@@ -141,6 +220,68 @@ struct ChartsSection: View {
             card.other = apps.dropFirst().first?.rawValue
         }
         cards.append(card)
+    }
+}
+
+/// Marks a card that spans two columns in `MasonryLayout`.
+struct WideCard: LayoutValueKey {
+    static let defaultValue = false
+}
+
+/// Cards in `columns` equal columns, in order, each going where it sits highest: the shortest
+/// column, or for a wide card the pair of neighboring columns whose taller one is shortest.
+struct MasonryLayout: Layout {
+    var columns: Int
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 720
+        let frames = place(subviews, width: width)
+        return CGSize(width: width, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, place(subviews, width: bounds.width)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                          proposal: ProposedViewSize(width: frame.width, height: frame.height))
+        }
+    }
+
+    private func place(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+        let n = max(1, columns)
+        let column = max(0, (width - spacing * CGFloat(n - 1)) / CGFloat(n))
+        var heights = Array(repeating: CGFloat(0), count: n)
+        return subviews.map { subview in
+            let span = subview[WideCard.self] && n > 1 ? 2 : 1
+            var best = 0, bestTop = CGFloat.infinity
+            for start in 0...(n - span) {
+                let top = heights[start..<(start + span)].max() ?? 0
+                if top < bestTop - 0.5 { best = start; bestTop = top }
+            }
+            let w = column * CGFloat(span) + spacing * CGFloat(span - 1)
+            let h = subview.sizeThatFits(ProposedViewSize(width: w, height: nil)).height
+            for i in best..<(best + span) { heights[i] = bestTop + h + spacing }
+            return CGRect(x: CGFloat(best) * (column + spacing), y: bestTop, width: w, height: h)
+        }
+    }
+}
+
+/// Moves the card being dragged to the place of the card under the pointer, as it passes over.
+struct CardDropDelegate: DropDelegate {
+    var target: UUID
+    @Binding var dragging: UUID?
+    var move: (UUID) -> Void
+
+    func dropEntered(info: DropInfo) {
+        guard let dragging, dragging != target else { return }
+        move(dragging)
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        dragging = nil
+        return true
     }
 }
 
@@ -156,6 +297,11 @@ struct ChartCardView: View {
     @Binding var card: ChartCard
     var snapshot: HabitSnapshot
     var deviceID: String?
+    /// How many columns the Charts page has now: "Wide" only shows when there are two or more.
+    var columns = 1
+    /// This card's place in the order, and how many cards there are.
+    var position: (index: Int, count: Int) = (0, 1)
+    var onMove: (Int) -> Void = { _ in }
     var onRemove: () -> Void
 
     private var app: HabitApp? { card.app.map(HabitApp.init(rawValue:)) }
@@ -170,6 +316,16 @@ struct ChartCardView: View {
                     }
                     Picker("Range", selection: $card.days) {
                         ForEach(ChartCard.ranges, id: \.days) { Text($0.name).tag($0.days) }
+                    }
+                    Divider()
+                    if columns > 1 {
+                        Toggle("Wide", isOn: $card.wide)
+                    }
+                    Menu("Move") {
+                        Button("Move to Start") { onMove(0) }.disabled(position.index == 0)
+                        Button("Move Earlier") { onMove(position.index - 1) }.disabled(position.index == 0)
+                        Button("Move Later") { onMove(position.index + 1) }.disabled(position.index >= position.count - 1)
+                        Button("Move to End") { onMove(position.count - 1) }.disabled(position.index >= position.count - 1)
                     }
                     Divider()
                     Button("Remove Chart", role: .destructive, action: onRemove)
@@ -250,7 +406,7 @@ struct ChartContent: View {
         let range = ChartCard.ranges.first { $0.days == days }?.name ?? "\(days) days"
         switch kind {
         case .mix: return "Each month's share by app, last \(range), in usual days so different counts compare."
-        case .glance: return "Each app per day, last \(range), each line on its own scale. Right: daily average."
+        case .glance: return "Each app per day, last \(range), each line on its own scale. Right: daily average since its first counted day."
         case .yearOverYear: return "Running total since January 1, this year against last year."
         case .weekdays: return "Average by weekday, last 12 weeks. Each row is shaded on its own scale."
         case .stackedWeeks: return app == nil ? "Each week's apps, in usual days, last \(range). The biggest six are named; the rest are Other." : "\(app!.name) per week, last \(range)."
@@ -648,7 +804,10 @@ struct GlanceChart: View {
         .limitedToMostUsed(limit) { $0.1.filter { $0 > 0 }.count }
         VStack(spacing: 4) {
             ForEach(rows, id: \.0) { app, values in
-                let avg = values.reduce(0, +) / max(1, values.count)
+                // Averaged from the first day with a count, so an app that only began counting
+                // lately (new clicks, a just-timed app) isn't shown near zero.
+                let counted = values.drop { $0 == 0 }
+                let avg = counted.reduce(0, +) / max(1, counted.count)
                 HStack(spacing: 8) {
                     HStack(spacing: 5) {
                         AppIconView(app: app)

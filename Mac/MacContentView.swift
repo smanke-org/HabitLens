@@ -49,7 +49,7 @@ struct MacContentView: View {
                 }
             }
 
-            ChartsSection(snapshot: model.snapshot, deviceID: model.deviceID, columns: 2)
+            ChartsSection(snapshot: model.snapshot, deviceID: model.deviceID)
 
             HStack {
                 Text(model.status).font(.footnote).foregroundStyle(.secondary)
@@ -58,7 +58,7 @@ struct MacContentView: View {
             }
         }
         .padding(24)
-        .frame(width: 754)
+        .frame(minWidth: 754, maxWidth: .infinity, alignment: .leading)
         .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.automatic)
