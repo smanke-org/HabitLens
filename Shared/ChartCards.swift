@@ -88,7 +88,9 @@ enum ChartCardStore {
            let data = HabitStore.defaults.data(forKey: key), let cards = try? JSONDecoder().decode([ChartCard].self, from: data) {
             return cards
         }
-        return [ChartCard(kind: .stackedWeeks), ChartCard(kind: .glance, days: 91), ChartCard(kind: .mix, days: 365),
+        // HL_DEFAULT_CHARTS=wide: the same, with the first card wide (for screenshots).
+        let wideFirst = ProcessInfo.processInfo.environment["HL_DEFAULT_CHARTS"] == "wide"
+        return [ChartCard(kind: .stackedWeeks, wide: wideFirst), ChartCard(kind: .glance, days: 91), ChartCard(kind: .mix, days: 365),
                 ChartCard(kind: .yearOverYear, app: HabitApp.scrivener.rawValue, days: 365), ChartCard(kind: .weekdays, days: 91),
                 ChartCard(kind: .streaks, days: 91),
                 ChartCard(kind: .compare, app: HabitApp.steps.rawValue, other: HabitApp.scrivener.rawValue, days: 182)]
