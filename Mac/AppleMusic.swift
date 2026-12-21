@@ -18,12 +18,15 @@ final class AppleMusicSource {
     static let shared = AppleMusicSource()
     static let enabledKey = "appleMusic.enabled"
 
-    var enabled: Bool = UserDefaults.standard.bool(forKey: AppleMusicSource.enabledKey) {
-        didSet {
-            guard enabled != oldValue else { return }
-            UserDefaults.standard.set(enabled, forKey: Self.enabledKey)
-            if enabled { Task { await refresh() } }
-        }
+    private(set) var enabled: Bool = UserDefaults.standard.bool(forKey: AppleMusicSource.enabledKey)
+
+    /// Turns counting on or off and saves it right away. A plain method, not a property
+    /// observer, so a click in Settings always reaches UserDefaults.
+    func setEnabled(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: Self.enabledKey)
+        enabled = on
+        Diagnostics.note("Apple Music: turned \(on ? "on" : "off") in Settings")
+        if on { Task { await refresh() } }
     }
     private(set) var counting = false
     private(set) var error: String?

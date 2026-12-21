@@ -53,7 +53,7 @@ struct AppsSettings: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Toggle(isOn: $music.enabled) {
+                Toggle(isOn: Binding(get: { music.enabled }, set: { music.setEnabled($0) })) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Image(systemName: HabitApp.musicMinutes.symbol).foregroundStyle(HabitApp.musicMinutes.color).frame(width: 20)
                         VStack(alignment: .leading, spacing: 2) {
