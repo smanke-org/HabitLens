@@ -8,15 +8,35 @@ import AppKit
 enum Agent {
     static let isAgent = CommandLine.arguments.contains("--agent")
 
-    /// Whether a process's arguments include --agent (sysctl KERN_PROCARGS2).
-    nonisolated static func isAgentProcess(_ pid: pid_t) -> Bool {
-        var mib = [CTL_KERN, KERN_PROCARGS2, pid]
-        var size = 0
-        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 0 else { return false }
-        var buffer = [UInt8](repeating: 0, count: size)
-        guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0 else { return false }
-        return String(decoding: buffer.prefix(size).map { $0 == 0 ? 10 : $0 }, as: UTF8.self)
-            .split(separator: "\n").contains("--agent")
+    /// The running agent holds an exclusive lock on this file in the App Group container for
+    /// as long as it lives; the window app tests the lock to see whether it's running. Works
+    /// in the sandbox, where other processes' arguments can't be read, and the lock goes when
+    /// the agent does, even if it crashes.
+    nonisolated static var lockFile: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: HabitStore.appGroup)?
+            .appending(path: "agent.lock")
+    }
+    nonisolated(unsafe) private static var lockFD: Int32 = -1
+
+    /// Called once by the agent at launch.
+    nonisolated static func holdLock() {
+        guard let url = lockFile else { return }
+        let fd = open(url.path, O_CREAT | O_RDWR, 0o644)
+        guard fd >= 0 else { return }
+        if flock(fd, LOCK_EX | LOCK_NB) == 0 { lockFD = fd } else { close(fd) }
+    }
+
+    /// Whether an agent holds the lock (always false in the agent itself, which holds it).
+    nonisolated static func lockHeldElsewhere() -> Bool {
+        guard let url = lockFile else { return false }
+        let fd = open(url.path, O_CREAT | O_RDWR, 0o644)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        if flock(fd, LOCK_EX | LOCK_NB) == 0 {
+            flock(fd, LOCK_UN)
+            return false
+        }
+        return errno == EWOULDBLOCK
     }
 
     private static var timer: Timer?
@@ -25,6 +45,7 @@ enum Agent {
     static func run() {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
+        holdLock()
         started = Date()
         // macOS still sees the agent as HabitLens being open, so opening HabitLens from
         // Finder, the Dock or Spotlight only reaches this process (1.0.3 showed nothing).
@@ -78,9 +99,10 @@ enum Agent {
             // An open event as launchd starts the agent at login isn't someone opening
             // HabitLens: ignore it, so login doesn't open a window.
             if event.eventID == AEEventID(kAEOpenApplication), Date().timeIntervalSince(Agent.started) < 10 { return }
+            // Any other HabitLens is the window app: only one agent runs (it holds the lock).
             let me = ProcessInfo.processInfo.processIdentifier
             if let window = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
-                .first(where: { $0.processIdentifier != me && !$0.isTerminated && !Agent.isAgentProcess($0.processIdentifier) }) {
+                .first(where: { $0.processIdentifier != me && !$0.isTerminated }) {
                 window.activate()
                 return
             }
@@ -97,6 +119,8 @@ enum Agent {
     /// Picks up settings from the window app, and quits after an update so launchd starts
     /// the new version (KeepAlive).
     private static func check() {
+        // An agent from before an update may still have held the lock at launch.
+        if lockFD < 0 { holdLock() }
         let onDisk = NSDictionary(contentsOf: Bundle.main.bundleURL.appending(path: "Contents/Info.plist"))?["CFBundleVersion"] as? String
         if let onDisk, onDisk != launchedVersion {
             Diagnostics.note("agent: HabitLens was updated to \(onDisk); restarting")

@@ -110,21 +110,7 @@ final class CountingMode {
         return !(mode == .agent && agentRunning)
     }
 
-    /// Another HabitLens process started with --agent. The agent has no NSApplication, so
-    /// it isn't in NSRunningApplication's list: look through the processes instead.
-    static func agentProcessRunning() -> Bool {
-        let me = ProcessInfo.processInfo.processIdentifier
-        guard let exe = Bundle.main.executableURL?.resolvingSymlinksInPath().path else { return false }
-        let count = proc_listallpids(nil, 0)
-        guard count > 0 else { return false }
-        var pids = [pid_t](repeating: 0, count: Int(count) + 32)
-        let n = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
-        var path = [CChar](repeating: 0, count: 4096)
-        for pid in pids.prefix(Int(max(n, 0))) where pid > 0 && pid != me {
-            guard proc_pidpath(pid, &path, UInt32(path.count)) > 0,
-                  String(cString: path) == exe, Agent.isAgentProcess(pid) else { continue }
-            return true
-        }
-        return false
-    }
+    /// Whether the background agent is running: it holds a lock in the App Group container
+    /// (Agent.holdLock).
+    static func agentProcessRunning() -> Bool { Agent.lockHeldElsewhere() }
 }
