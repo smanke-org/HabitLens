@@ -17,6 +17,13 @@ if CommandLine.arguments.contains("--dump") {
     dispatchMain()
 }
 
+// `HabitLens --sandbox-check` tries each thing the sandboxed App Store build depends on and
+// prints what worked. Run the binary itself from Terminal so the sandbox applies.
+if CommandLine.arguments.contains("--sandbox-check") {
+    Task.detached { await SandboxCheck.run(); exit(0) }
+    dispatchMain()
+}
+
 // `HabitLens --agent`: the background agent launchd starts (Mac/Agent.swift).
 if CommandLine.arguments.contains("--agent") {
     MainActor.assumeIsolated { Agent.run() }

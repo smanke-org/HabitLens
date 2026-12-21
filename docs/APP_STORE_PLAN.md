@@ -24,6 +24,29 @@ The GitHub build stays as it is, with every feature.
 | Front-app timing, CloudKit counts, widgets, charts | | Kept | No change |
 | Log, `AppleMusic.json`, settings | `~/Library/...` | The app's container | Automatic. `SandboxMigration.swift` already handles moving between the two |
 
+## Status (2026-12-20)
+
+Steps 1–5 are done:
+- The AppStore config, its entitlements and the "HabitLensMac App Store" scheme exist.
+- The updater, Safari, Messages and Audible are left out of that build. `Audible.swift` isn't compiled into it at all.
+- Settings sync now goes through CloudKit in both builds. The GitHub build imports the iCloud Drive file once.
+- The agent check now uses a lock file.
+
+`HabitLens --sandbox-check` on the AppStore build passed everything:
+- It runs sandboxed.
+- The CoreAudio process list works, so meetings can be counted.
+- It sees the agent lock.
+- It reaches the ToolHUD hub port and can create its own.
+- The iCloud account is available, and CloudKit reads work.
+- A settings record goes out and comes back intact.
+- The Music library reads (15,118 songs).
+
+Still untested:
+- The full SettingsSync adopt/upload between two Macs.
+- Picking files in the sandboxed app's UI. This worked in 1.0.0.
+
+Bundle ID decided: keep `com.smanke.HabitLensMac`.
+
 ## Decisions for you
 
 1. **Bundle ID.** Either keep `com.smanke.HabitLensMac` (one app; the GitHub and App Store copies share settings and can't both be installed), or use a new ID such as `com.smanke.HabitLensMac.appstore`. TextLens kept one ID.
