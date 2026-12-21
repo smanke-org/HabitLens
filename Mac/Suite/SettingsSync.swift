@@ -1,8 +1,11 @@
 import AppKit
 import Foundation
 
-/// Keeps HabitLens's settings the same on every Mac on one iCloud account, through
-/// `iCloud Drive/HabitLens/Settings.plist`. Whole-document, last writer wins.
+/// Keeps HabitLens's settings the same on every Mac on one iCloud account, through one
+/// CloudKit record ("settings_mac" in the Habits zone, the settings as a property list in its
+/// encrypted appName field). Whole-document, last writer wins. Until 1.1.1 they travelled in
+/// `iCloud Drive/HabitLens/Settings.plist`, which the sandboxed App Store build can't reach;
+/// the GitHub build imports that file once if CloudKit has nothing yet.
 ///
 /// Only the settings listed in `keys` (this app's defaults) and `groupKeys` (the App Group's,
 /// which the widget reads too) travel; everything else describes this Mac (the files picked
@@ -40,8 +43,19 @@ final class SettingsSync: ObservableObject {
         "showInMenuBar",
         MenuHub.foldKey,
         AppAppearance.key,
-        "confirmQuit", UpdatePolicy.key, UpdateInterval.valueKey, UpdateInterval.unitKey,
-    ] + MeasuredApps.syncedKeys + FrontTimeTracker.syncedKeys
+        "confirmQuit",
+    ] + updateKeys + MeasuredApps.syncedKeys + FrontTimeTracker.syncedKeys
+
+    /// The update choices, which the App Store build doesn't have: it neither sends them nor
+    /// changes them, so a GitHub Mac keeps its own.
+    #if APPSTORE
+    static let updateKeys: [String] = []
+    #else
+    static let updateKeys: [String] = [UpdatePolicy.key, UpdateInterval.valueKey, UpdateInterval.unitKey]
+    #endif
+
+    static let recordName = "settings_mac"
+    static let cloudApp = "settings.mac"
 
     /// Settings kept in the App Group, where the widget reads them: the seconds saved per action.
     static let groupKeys: [String] = HabitApp.timeSavers.map { HabitStore.factorKey($0) }
@@ -69,7 +83,7 @@ final class SettingsSync: ObservableObject {
     private var started = false
     private var writeTask: Task<Void, Never>?
     private var timer: Timer?
-    private var lastSeenFileDate: Date?
+    private var pulling = false
     /// The settings as last written or adopted, to tell a real change from the many writes
     /// the app makes to the same defaults domain for its own data.
     private var lastSnapshot: NSDictionary = [:]
@@ -80,7 +94,8 @@ final class SettingsSync: ObservableObject {
         static let localModified = "settingsSync.localModified"
     }
 
-    nonisolated static var file: URL {
+    /// Where settings travelled before CloudKit; read once to import them.
+    nonisolated static var legacyFile: URL {
         let folder: URL
         if let override = ProcessInfo.processInfo.environment["HABITLENS_SETTINGS_SYNC_FOLDER"], !override.isEmpty {
             folder = URL(fileURLWithPath: override)
@@ -89,10 +104,6 @@ final class SettingsSync: ObservableObject {
                 .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/HabitLens")
         }
         return folder.appendingPathComponent("Settings.plist")
-    }
-
-    var iCloudDriveAvailable: Bool {
-        FileManager.default.fileExists(atPath: Self.file.deletingLastPathComponent().deletingLastPathComponent().path)
     }
 
     private init() {
@@ -108,26 +119,35 @@ final class SettingsSync: ObservableObject {
 
     // MARK: - Lifecycle
 
-    /// On a brand-new install, a settings file already in iCloud Drive means this user has HabitLens
-    /// on another Mac: turn sync on and start from those settings, rather than the defaults.
+    /// On a brand-new install, settings already in iCloud mean this user has HabitLens on
+    /// another Mac: turn sync on and start from those settings, rather than the defaults.
     func adoptOnNewInstall() {
-        guard !isEnabled, FileManager.default.fileExists(atPath: Self.file.path) else { return }
-        NSLog("HabitLens: new install found settings in iCloud Drive; turning settings sync on")
-        isEnabled = true
+        guard !isEnabled, HabitCloud.isEnabled else { return }
+        Task {
+            let found = (try? await HabitCloud.shared.fetchSettingsRecord(Self.recordName)) != nil
+                || Self.legacyFileExists
+            guard found, !isEnabled else { return }
+            NSLog("HabitLens: new install found settings in iCloud; turning settings sync on")
+            isEnabled = true
+        }
+    }
+
+    private nonisolated static var legacyFileExists: Bool {
+        #if APPSTORE
+        return false
+        #else
+        return FileManager.default.fileExists(atPath: legacyFile.path)
+        #endif
     }
 
     func start() {
-        guard isEnabled, !started else { return }
-        guard iCloudDriveAvailable else {
-            lastError = "iCloud Drive isn't turned on for this Mac. Turn it on in System Settings › Apple Account › iCloud."
-            return
-        }
+        guard isEnabled, !started, HabitCloud.isEnabled else { return }
         started = true
         lastError = nil
         lastSnapshot = snapshot()
         pull()
-        timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in
-            Task { @MainActor in SettingsSync.shared.checkForRemoteChange() }
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
+            Task { @MainActor in SettingsSync.shared.pull() }
         }
         // Settings are saved from many places (Settings, the menu, view models), so watch
         // the defaults domain and compare the listed settings, rather than hooking each setter.
@@ -163,7 +183,7 @@ final class SettingsSync: ObservableObject {
         writeTask = Task {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             guard !Task.isCancelled else { return }
-            write()
+            await write()
         }
     }
 
@@ -184,16 +204,12 @@ final class SettingsSync: ObservableObject {
                 settings[key] = value
             }
         }
+        #if !APPSTORE
         settings[UpdatePolicy.key] = UpdatePolicy.current.rawValue
         settings[UpdateInterval.valueKey] = UpdateInterval.current.value
         settings[UpdateInterval.unitKey] = UpdateInterval.current.unit.rawValue
+        #endif
         return settings as NSDictionary
-    }
-
-    private func checkForRemoteChange() {
-        guard started else { return }
-        let date = (try? Self.file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-        if date != lastSeenFileDate { pull() }
     }
 
     private struct Document {
@@ -203,61 +219,67 @@ final class SettingsSync: ObservableObject {
     }
 
     private func pull() {
-        guard let remote = readRemote() else {
-            // Nothing in iCloud yet: this Mac's settings become the shared copy.
-            if lastError == nil { write() }
-            return
-        }
-        if let local = localModified, local > remote.updatedAt {
-            write()
-        } else if localModified == nil || remote.updatedAt > localModified! {
-            apply(remote)
-        } else {
-            noteSynced(remote)
-        }
-    }
-
-    private func readRemote() -> Document? {
-        guard FileManager.default.fileExists(atPath: Self.file.path) else { return nil }
-        var result: Document?
-        var coordinationError: NSError?
-        NSFileCoordinator().coordinate(readingItemAt: Self.file, options: [], error: &coordinationError) { url in
-            guard let data = try? Data(contentsOf: url),
-                  let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-                  let updatedAt = plist["updatedAt"] as? Date,
-                  let settings = plist["settings"] as? [String: Any]
-            else {
-                lastError = "The settings file in iCloud Drive couldn't be read."
+        guard started, !pulling else { return }
+        pulling = true
+        Task {
+            defer { pulling = false }
+            let remote: Document?
+            do {
+                remote = try await readRemote()
+            } catch {
+                lastError = "Settings couldn't be read from iCloud: \(error.localizedDescription)"
                 return
             }
-            result = Document(updatedAt: updatedAt, updatedBy: plist["updatedBy"] as? String ?? "another Mac", settings: settings)
-            lastError = nil
+            guard let remote else {
+                // Nothing in iCloud yet: this Mac's settings become the shared copy.
+                await write()
+                return
+            }
+            if let local = localModified, local > remote.updatedAt {
+                await write()
+            } else if localModified == nil || remote.updatedAt > localModified! {
+                apply(remote)
+            } else {
+                noteSynced(remote)
+            }
         }
-        if let coordinationError { lastError = coordinationError.localizedDescription }
-        lastSeenFileDate = (try? Self.file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-        return result
     }
 
-    private func write() {
-        guard isEnabled, iCloudDriveAvailable else { return }
+    private func readRemote() async throws -> Document? {
+        if let record = try await HabitCloud.shared.fetchSettingsRecord(Self.recordName) {
+            return Self.decode(Data(record.text.utf8))
+        }
+        #if !APPSTORE
+        // Before 1.1.1 settings travelled in iCloud Drive: import that file once.
+        if let data = try? Data(contentsOf: Self.legacyFile), let document = Self.decode(data) {
+            NSLog("HabitLens: importing settings from iCloud Drive into CloudKit")
+            return document
+        }
+        #endif
+        return nil
+    }
+
+    private static func decode(_ data: Data) -> Document? {
+        guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let updatedAt = plist["updatedAt"] as? Date,
+              let settings = plist["settings"] as? [String: Any] else { return nil }
+        return Document(updatedAt: updatedAt, updatedBy: plist["updatedBy"] as? String ?? "another Mac", settings: settings)
+    }
+
+    private func write() async {
+        guard isEnabled, HabitCloud.isEnabled else { return }
         let updatedAt = localModified ?? Self.now
         let settings = snapshot()
-        let plist: [String: Any] = ["version": 1, "updatedAt": updatedAt, "updatedBy": (Host.current().localizedName ?? ProcessInfo.processInfo.hostName), "settings": settings]
+        let name = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
+        let plist: [String: Any] = ["version": 1, "updatedAt": updatedAt, "updatedBy": name, "settings": settings]
         do {
             let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
-            try FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            var coordinationError: NSError?
-            var writeError: Error?
-            NSFileCoordinator().coordinate(writingItemAt: Self.file, options: .forReplacing, error: &coordinationError) { url in
-                do { try data.write(to: url, options: .atomic) } catch { writeError = error }
-            }
-            if let error = coordinationError ?? writeError { throw error }
+            try await HabitCloud.shared.saveSettingsRecord(Self.recordName, app: Self.cloudApp, text: String(decoding: data, as: UTF8.self))
             if localModified == nil { localModified = updatedAt }
             lastSnapshot = settings
-            lastSeenFileDate = (try? Self.file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-            noteSynced(Document(updatedAt: updatedAt, updatedBy: (Host.current().localizedName ?? ProcessInfo.processInfo.hostName), settings: [:]))
+            noteSynced(Document(updatedAt: updatedAt, updatedBy: name, settings: [:]))
         } catch {
-            lastError = "Settings couldn't be saved to iCloud Drive: \(error.localizedDescription)"
+            lastError = "Settings couldn't be saved to iCloud: \(error.localizedDescription)"
         }
     }
 

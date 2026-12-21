@@ -19,7 +19,7 @@ struct SyncUpdateSections: View {
                             Text("Synced \(date.formatted(date: .omitted, time: .shortened))\(sync.lastSource.map { $0 == (Host.current().localizedName ?? "") ? "" : " from \($0)" } ?? "")")
                                 .foregroundStyle(.secondary)
                         } else {
-                            Text("Waiting for iCloud Drive…").foregroundStyle(.secondary)
+                            Text("Waiting for iCloud…").foregroundStyle(.secondary)
                         }
                     }
                     .font(.caption)
@@ -28,7 +28,7 @@ struct SyncUpdateSections: View {
         } header: {
             Text("iCloud")
         } footer: {
-            Caption("Appearance, asking before quitting, where HabitLens appears, the update choices, the seconds saved per action, how browsers are counted and which meeting apps are counted follow you to every Mac signed in to the same iCloud account with sync turned on. They travel through your iCloud Drive. The files and apps each Mac measures, and its counts, stay on that Mac.")
+            Caption(SyncText.footer)
         }
 
         #if APPSTORE
@@ -90,4 +90,12 @@ struct SyncUpdateSections: View {
             return "HabitLens won't look for updates on its own. Use Check Now whenever you like."
         }
     }
+}
+
+enum SyncText {
+    #if APPSTORE
+    static let footer = "Appearance, asking before quitting, where HabitLens appears, the seconds saved per action, how browsers are counted and which meeting apps are counted follow you to every Mac signed in to the same iCloud account with sync turned on. The files and apps each Mac measures stay on that Mac."
+    #else
+    static let footer = "Appearance, asking before quitting, where HabitLens appears, the update choices, the seconds saved per action, how browsers are counted and which meeting apps are counted follow you to every Mac signed in to the same iCloud account with sync turned on. The files and apps each Mac measures stay on that Mac."
+    #endif
 }

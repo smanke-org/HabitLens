@@ -60,6 +60,35 @@ actor HabitCloud {
         } catch {}
     }
 
+    /// A settings record's text (encrypted appName) and when it was saved, or nil if there is
+    /// none. Like the chart cards, settings travel in DailyCounts records whose app isn't an app.
+    func fetchSettingsRecord(_ recordName: String) async throws -> (text: String, updated: Date)? {
+        let id = CKRecord.ID(recordName: recordName, zoneID: HabitRecord.zoneID)
+        do {
+            let record = try await database.record(for: id)
+            guard let fields = HabitRecord.read(record), let text = fields.appName else { return nil }
+            return (text, fields.updated)
+        } catch let error as CKError where [.unknownItem, .zoneNotFound, .userDeletedZone].contains(error.code) {
+            return nil
+        }
+    }
+
+    /// Saves a settings record, creating the zone first if no device has published yet.
+    func saveSettingsRecord(_ recordName: String, app: String, text: String) async throws {
+        let id = CKRecord.ID(recordName: recordName, zoneID: HabitRecord.zoneID)
+        func save() async throws {
+            let record = (try? await database.record(for: id)) ?? CKRecord(recordType: HabitRecord.recordType, recordID: id)
+            try HabitRecord.fill(record, app: app, deviceID: "settings", deviceName: "settings", days: [:], appName: text)
+            _ = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+        }
+        do {
+            try await save()
+        } catch let error as CKError where error.code == .zoneNotFound {
+            _ = try await database.modifyRecordZones(saving: [CKRecordZone(zoneID: HabitRecord.zoneID)], deleting: [])
+            try await save()
+        }
+    }
+
     /// A silent push whenever any Mac publishes, so the widget updates within minutes.
     func subscribeIfNeeded() async throws {
         let key = "habitCloud.subscribed"
