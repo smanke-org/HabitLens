@@ -6,6 +6,7 @@ struct AppsSettings: View {
     private var measured: MeasuredApps { MeasuredApps.shared }
     private var tracker: FrontTimeTracker { FrontTimeTracker.shared }
     private var audible: AudibleSource { AudibleSource.shared }
+    @Bindable private var music = AppleMusicSource.shared
 
     var body: some View {
         Form {
@@ -49,6 +50,34 @@ struct AppsSettings: View {
                 Text("Audible")
             } footer: {
                 Text("You sign in on Amazon's own page; HabitLens never sees your password. It asks Audible for your listening time and finished books every hour, through the service Audible's apps use. Amazon doesn't publish that service for other apps, so it may stop working if Amazon changes it.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle(isOn: $music.enabled) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: HabitApp.musicMinutes.symbol).foregroundStyle(HabitApp.musicMinutes.color).frame(width: 20)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Apple Music")
+                            Group {
+                                if let error = music.error {
+                                    Text(error).foregroundStyle(.red)
+                                } else if music.counting {
+                                    Text("Counting…")
+                                } else if music.enabled {
+                                    Text("Today: \(music.minutesToday) min · \(music.songsToday) songs · \(music.artistsToday) artists · \(music.daysOfHistory) days of history")
+                                } else {
+                                    Text("Minutes you listen, songs played and different artists each day.")
+                                }
+                            }
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            } header: {
+                Text("Apple Music")
+            } footer: {
+                Text("HabitLens reads play counts from your Music library on this Mac every 10 minutes and counts each new play on the day it sees it. Songs you play on your iPhone count once their plays reach this Mac through iCloud Music Library. Days before you turn this on show only each song's last play, so they're lower than what you really listened to.")
                     .foregroundStyle(.secondary)
             }
             Section {

@@ -26,6 +26,8 @@
 	<true/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>HabitLens reads your Music library's play counts to show how much you listen each day. Nothing leaves your devices except the daily totals, synced through your own iCloud.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Steve Manke. All rights reserved.</string>
 </dict>

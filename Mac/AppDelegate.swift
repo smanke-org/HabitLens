@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MeasuredApps.shared.start()
         FrontTimeTracker.shared.start()
         AudibleSource.shared.start()
+        AppleMusicSource.shared.start()
         Task { await model.refresh() }
 
         // An automatic update must not restart HabitLens while it's reading an app's files or

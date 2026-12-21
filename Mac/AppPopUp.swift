@@ -13,6 +13,7 @@ enum AppIcons {
         "chrome": ["Google Chrome"], "chromeSites": ["Google Chrome"], "safariSites": ["Safari"],
         "zoom": ["zoom.us"], "audible": ["Audible", "Books"], "audibleBooks": ["Audible", "Books"],
         "steps": ["Health", "Fitness"],
+        "musicMinutes": ["Music"], "musicSongs": ["Music"], "musicArtists": ["Music"],
     ]
     private static let folders = [
         "/Applications", "/System/Applications", "/Applications/Utilities",

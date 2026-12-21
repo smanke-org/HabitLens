@@ -43,6 +43,7 @@ enum Agent {
         MeasuredApps.shared.start()
         FrontTimeTracker.shared.start()
         AudibleSource.shared.start()
+        AppleMusicSource.shared.start()
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
             Task { @MainActor in check() }
         }

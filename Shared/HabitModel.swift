@@ -34,6 +34,10 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
     /// Audible, read by HabitLens for Mac from Audible's web service.
     static let audible = HabitApp(rawValue: "audible")
     static let audibleBooks = HabitApp(rawValue: "audibleBooks")
+    /// Apple Music, read by HabitLens for Mac from the Music library's play counts.
+    static let musicMinutes = HabitApp(rawValue: "musicMinutes")
+    static let musicSongs = HabitApp(rawValue: "musicSongs")
+    static let musicArtists = HabitApp(rawValue: "musicArtists")
     static let steps = HabitApp(rawValue: "steps")
     static let calendar = HabitApp(rawValue: "calendar")
     static let photos = HabitApp(rawValue: "photos")
@@ -45,7 +49,7 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
     static let safariSites = HabitApp(rawValue: "safariSites")
 
     static let known: [HabitApp] = [.pasteLens, .snagAnything, .textLens, .toolHUD, .aiAutoComplete, .jumpFolder, .m3Distance, .m3Clicks, .m3Keystrokes,
-                                    .scrivener, .chrome, .chromeSites, .safari, .safariSites, .messages, .cotypist, .fluidVoice, .zoom, .teams, .audible, .audibleBooks, .steps, .calendar, .photos, .reminders]
+                                    .scrivener, .chrome, .chromeSites, .safari, .safariSites, .messages, .cotypist, .fluidVoice, .zoom, .teams, .audible, .audibleBooks, .musicMinutes, .musicSongs, .musicArtists, .steps, .calendar, .photos, .reminders]
 
     /// The known apps, then every picked app HabitLens has heard of, by name.
     static var allCases: [HabitApp] {
@@ -83,6 +87,9 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
     /// Read from Audible's web service after the person signs in.
     var isAudible: Bool { self == .audible || self == .audibleBooks }
 
+    /// Read from the Music library's play counts.
+    var isMusic: Bool { self == .musicMinutes || self == .musicSongs || self == .musicArtists }
+
     /// Counted as minutes in meetings (microphone in use), not from files.
     var isMeeting: Bool { self == .zoom || self == .teams }
 
@@ -101,7 +108,7 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
     }
 
     /// Whether a count saves time (a paste does; a word written or a page visited doesn't).
-    var savesTime: Bool { (!isMeasured && !isNamed && !isMeeting && !isPhone && !isAudible) || self == .cotypist || self == .fluidVoice }
+    var savesTime: Bool { (!isMeasured && !isNamed && !isMeeting && !isPhone && !isAudible && !isMusic) || self == .cotypist || self == .fluidVoice }
 
     /// The apps whose counts feed "time saved".
     static var timeSavers: [HabitApp] { known.filter(\.savesTime) }
@@ -127,6 +134,9 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
         case .teams: "Microsoft Teams"
         case .audible: "Audible"
         case .audibleBooks: "Audible books"
+        case .musicMinutes: "Apple Music"
+        case .musicSongs: "Apple Music songs"
+        case .musicArtists: "Apple Music artists"
         case .steps: "Steps"
         case .calendar: "Calendar"
         case .photos: "Photos"
@@ -158,6 +168,9 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
         case .zoom, .teams: "min in meetings"
         case .audible: "min listened"
         case .audibleBooks: "books finished"
+        case .musicMinutes: "min listened"
+        case .musicSongs: "songs played"
+        case .musicArtists: "artists"
         case .steps: "steps"
         case .calendar: "events"
         case .photos: "photos"
@@ -188,6 +201,9 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
         case .teams: "person.2.wave.2"
         case .audible: "headphones"
         case .audibleBooks: "books.vertical"
+        case .musicMinutes: "music.note"
+        case .musicSongs: "music.note.list"
+        case .musicArtists: "music.mic"
         case .steps: "figure.walk"
         case .calendar: "calendar"
         case .photos: "photo"
@@ -219,6 +235,9 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
         case .teams: Color(red: 0.36, green: 0.36, blue: 0.75)
         case .audible: Color(red: 0.97, green: 0.60, blue: 0.10)
         case .audibleBooks: Color(red: 0.85, green: 0.45, blue: 0.05)
+        case .musicMinutes: Color(red: 0.98, green: 0.24, blue: 0.35)
+        case .musicSongs: Color(red: 0.86, green: 0.16, blue: 0.48)
+        case .musicArtists: Color(red: 0.62, green: 0.20, blue: 0.70)
         case .steps: Color(red: 0.98, green: 0.32, blue: 0.40)
         case .calendar: Color(red: 0.95, green: 0.25, blue: 0.22)
         case .photos: Color(red: 0.98, green: 0.65, blue: 0.10)

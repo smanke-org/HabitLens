@@ -142,6 +142,9 @@ enum SampleData {
         case .teams: 60
         case .audible: 45
         case .audibleBooks: 0
+        case .musicMinutes: 60
+        case .musicSongs: 18
+        case .musicArtists: 7
         case .steps: 7000
         case .calendar: 4
         case .photos: 6
