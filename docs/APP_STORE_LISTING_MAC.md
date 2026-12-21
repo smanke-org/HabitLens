@@ -1,11 +1,13 @@
 # HabitLens for Mac: App Store Connect listing (draft)
 
+App Store Connect record: https://appstoreconnect.apple.com/apps/6850028311 (Apple ID 6850028311), created 2026-12-20, version 1.1.1.
+
 The app record is separate from the iPhone app's: the bundle ID stays `com.smanke.HabitLensMac`. The price is free.
 
 ## App information
 
 - **Name:** HabitLens for Mac. App names are unique across the store, and "HabitLens: Habit Heat Map" is the iPhone app's.
-- **Subtitle (30 max):** Your apps' habits, one heat map
+- **Subtitle (30 max):** Your app habits, one heat map
 - **Category:** Productivity. Secondary: Utilities.
 - **Bundle ID:** com.smanke.HabitLensMac
 - **SKU:** habitlens-mac
