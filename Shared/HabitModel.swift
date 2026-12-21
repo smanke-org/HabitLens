@@ -83,6 +83,16 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
 
     /// Measured by HabitLens for Mac from the app's own files.
     var isMeasured: Bool { [.scrivener, .chrome, .safari, .messages, .cotypist, .fluidVoice, .chromeSites, .safariSites].contains(self) }
+    /// Whether this Mac's HabitLens can measure it. The App Store build is sandboxed, and the
+    /// sandbox keeps Safari's history and Messages out even with Full Disk Access; counts
+    /// from other Macs still show.
+    var isMeasuredHere: Bool {
+        #if APPSTORE
+        return isMeasured && ![.safari, .messages, .safariSites].contains(self)
+        #else
+        return isMeasured
+        #endif
+    }
 
     /// Read from Audible's web service after the person signs in.
     var isAudible: Bool { self == .audible || self == .audibleBooks }

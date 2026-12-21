@@ -43,6 +43,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",", target: self).showIcon("gearshape")
         menu.addItem(withTitle: "HabitLens Help", action: #selector(showHelp), target: self).showIcon("questionmark.circle")
+        #if !APPSTORE
         if let staged = AutoUpdater.shared.staged {
             menu.addItem(withTitle: "Update to \(staged.version) Now", action: #selector(installStagedUpdate), target: self)
                 .showIcon("arrow.down.circle")
@@ -53,6 +54,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), target: self)
                 .showIcon("arrow.down.circle")
         }
+        #endif
         menu.addItem(withTitle: "About HabitLens", action: #selector(showAbout), target: self)
         menu.addItem(withTitle: "Our other apps…", action: #selector(showOtherApps), target: self)
         menu.addItem(.separator())

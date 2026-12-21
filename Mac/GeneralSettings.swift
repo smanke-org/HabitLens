@@ -51,7 +51,7 @@ struct GeneralSettings: View {
             } header: {
                 Text("Counting")
             } footer: {
-                Caption("Apps with their own history (Scrivener, browsers, Messages, Audible…) catch up whenever HabitLens or the agent runs. Timed apps and meetings count only while one of them runs. Only one of these can be on, so nothing is counted twice.")
+                Caption("Apps with their own history (Scrivener, browsers, Cotypist…) catch up whenever HabitLens or the agent runs. Timed apps and meetings count only while one of them runs. Only one of these can be on, so nothing is counted twice.")
             }
             Section {
                 Toggle("Show in Dock", isOn: $settings.showInDock)

@@ -38,7 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         MeasuredApps.shared.start()
         FrontTimeTracker.shared.start()
+        #if !APPSTORE
         AudibleSource.shared.start()
+        #endif
         AppleMusicSource.shared.start()
         Task { await model.refresh() }
 
@@ -80,12 +82,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                             target: self, settings: #selector(showSettings))
         // Right below About in the app menu.
         let appMenu = mainMenu.items.first?.submenu
+        #if APPSTORE
+        let otherAppsIndex = 1
+        #else
         let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
         updates.target = self
         appMenu?.insertItem(updates, at: 1)
+        let otherAppsIndex = 2
+        #endif
         let otherApps = NSMenuItem(title: "Our other apps…", action: #selector(showOtherApps), keyEquivalent: "")
         otherApps.target = self
-        appMenu?.insertItem(otherApps, at: 2)
+        appMenu?.insertItem(otherApps, at: otherAppsIndex)
 
         // Edit, so ⌘C, ⌘V and ⌘A work in text fields.
         let editItem = NSMenuItem()

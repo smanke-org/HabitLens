@@ -42,7 +42,9 @@ enum Agent {
         Diagnostics.note("agent \(AppInfo.displayVersion) started from \(Bundle.main.bundlePath)")
         MeasuredApps.shared.start()
         FrontTimeTracker.shared.start()
+        #if !APPSTORE
         AudibleSource.shared.start()
+        #endif
         AppleMusicSource.shared.start()
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
             Task { @MainActor in check() }

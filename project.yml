@@ -5,6 +5,14 @@ options:
     iOS: "17.0"
     macOS: "14.0"
   createIntermediateGroups: true
+# Debug and Release as before (Release = the GitHub build, Developer ID, not sandboxed, updates
+# itself). AppStore = the Mac App Store build: sandboxed, no updater, no Safari, Messages or
+# Audible (APPSTORE flag, docs/APP_STORE_PLAN.md). Archive it from Xcode with the
+# "HabitLensMac App Store" scheme.
+configs:
+  Debug: debug
+  Release: release
+  AppStore: release
 settings:
   base:
     DEVELOPMENT_TEAM: 32CWL275JJ
@@ -12,6 +20,9 @@ settings:
     MARKETING_VERSION: "1.1.0"
     CURRENT_PROJECT_VERSION: "13"
     CODE_SIGN_STYLE: Automatic
+  configs:
+    AppStore:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: APPSTORE
 targets:
   HabitLens:
     type: application
@@ -101,23 +112,22 @@ targets:
         HLCloudKitEnabled: true
         NSAppleMusicUsageDescription: HabitLens reads your Music library's play counts to show how much you listen each day. Nothing leaves your devices except the daily totals, synced through your own iCloud.
         NSHumanReadableCopyright: "© 2026 Steve Manke. All rights reserved."
-    entitlements:
-      path: Mac/HabitLensMac.entitlements
-      properties:
-        com.apple.developer.icloud-container-identifiers: [iCloud.com.smanke.HabitLens]
-        com.apple.developer.icloud-services: [CloudKit]
-        # Not sandboxed (1.0.0 was): a Developer ID app that installs its own updates has to
-        # replace itself in /Applications, which a sandboxed app can't. The widget stays
-        # sandboxed. Files the person picks are still kept as bookmarks (Mac/MeasuredApps.swift),
-        # and the sandboxed version's settings are brought over once (Mac/SandboxMigration.swift).
-        com.apple.security.network.client: true
-        com.apple.security.application-groups: [32CWL275JJ.com.smanke.HabitLens]
+    # Entitlements are plain files (not generated) so the AppStore config can use its own.
+    # Mac/HabitLensMac.entitlements: not sandboxed (1.0.0 was): a Developer ID app that installs
+    # its own updates has to replace itself in /Applications, which a sandboxed app can't. The
+    # widget stays sandboxed. Files the person picks are still kept as bookmarks
+    # (Mac/MeasuredApps.swift), and the sandboxed version's settings are brought over once
+    # (Mac/SandboxMigration.swift). Mac/HabitLensMac-AppStore.entitlements: sandboxed.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.smanke.HabitLensMac
+        CODE_SIGN_ENTITLEMENTS: Mac/HabitLensMac.entitlements
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) HABITLENS_MAC_APP"
         PRODUCT_NAME: HabitLens
         ENABLE_HARDENED_RUNTIME: YES
+      configs:
+        AppStore:
+          CODE_SIGN_ENTITLEMENTS: Mac/HabitLensMac-AppStore.entitlements
   HabitLensMacWidget:
     type: app-extension
     platform: macOS
@@ -142,3 +152,21 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.smanke.HabitLensMac.Widget
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EXTENSION"
         ENABLE_HARDENED_RUNTIME: YES
+schemes:
+  # The GitHub build (build_app.sh, release.sh).
+  HabitLensMac:
+    build:
+      targets:
+        HabitLensMac: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  HabitLensMac App Store:
+    build:
+      targets:
+        HabitLensMac: all
+    run:
+      config: AppStore
+    archive:
+      config: AppStore

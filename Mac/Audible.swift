@@ -1,3 +1,5 @@
+// Not in the App Store build: it signs in through Amazon's private device API.
+#if !APPSTORE
 import AppKit
 import CryptoKit
 import Foundation
@@ -445,3 +447,4 @@ private extension Data {
             .replacingOccurrences(of: "=", with: "")
     }
 }
+#endif

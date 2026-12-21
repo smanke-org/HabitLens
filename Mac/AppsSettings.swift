@@ -5,13 +5,15 @@ struct AppsSettings: View {
     @Environment(AppModel.self) private var model
     private var measured: MeasuredApps { MeasuredApps.shared }
     private var tracker: FrontTimeTracker { FrontTimeTracker.shared }
+    #if !APPSTORE
     private var audible: AudibleSource { AudibleSource.shared }
+    #endif
     @Bindable private var music = AppleMusicSource.shared
 
     var body: some View {
         Form {
             Section {
-                ForEach(HabitApp.known.filter { $0.isMeasured && !$0.isSitesCount && !$0.isMeeting }) { app in
+                ForEach(HabitApp.known.filter { $0.isMeasuredHere && !$0.isSitesCount && !$0.isMeeting }) { app in
                     row(app)
                 }
             } header: {
@@ -20,6 +22,7 @@ struct AppsSettings: View {
                 Text("These apps keep their own history, so HabitLens doesn't need to stay open: it reads them every 15 minutes while it runs and catches up on missed days whenever it opens. Only the number per day goes to your iCloud: never page addresses, messages or your writing.")
                     .foregroundStyle(.secondary)
             }
+            #if !APPSTORE
             Section {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Image(systemName: HabitApp.audible.symbol).foregroundStyle(HabitApp.audible.color).frame(width: 20)
@@ -52,6 +55,7 @@ struct AppsSettings: View {
                 Text("You sign in on Amazon's own page; HabitLens never sees your password. It asks Audible for your listening time and finished books every hour, through the service Audible's apps use. Amazon doesn't publish that service for other apps, so it may stop working if Amazon changes it.")
                     .foregroundStyle(.secondary)
             }
+            #endif
             Section {
                 Toggle(isOn: Binding(get: { music.enabled }, set: { music.setEnabled($0) })) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -123,6 +127,7 @@ struct AppsSettings: View {
                 Text("HabitLens can't see what you do in these apps, only how long each one is the app in front while you're using the Mac. An app that's open behind other windows, or while you're away for 2 minutes or more, doesn't count. They're counted in minutes and always show as \"min in front\" with a clock, never as work done. Counting starts today; past days aren't available. These minutes only count while HabitLens or its background agent runs: see Counting in General.")
                     .foregroundStyle(.secondary)
             }
+            #if !APPSTORE
             if [HabitApp.safari, .messages].contains(where: { measured.isOn($0) || measured.status[$0]?.error != nil }) {
                 Section {
                     Button("Open Full Disk Access Settings…") {
@@ -133,6 +138,7 @@ struct AppsSettings: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            #endif
             timeSaved
         }
         .formStyle(.grouped)

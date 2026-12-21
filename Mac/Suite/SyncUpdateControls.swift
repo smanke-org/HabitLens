@@ -31,6 +31,17 @@ struct SyncUpdateSections: View {
             Caption("Appearance, asking before quitting, where HabitLens appears, the update choices, the seconds saved per action, how browsers are counted and which meeting apps are counted follow you to every Mac signed in to the same iCloud account with sync turned on. They travel through your iCloud Drive. The files and apps each Mac measures, and its counts, stay on that Mac.")
         }
 
+        #if APPSTORE
+        Section {
+            LabeledContent("Version \(AppInfo.displayVersion)") {
+                Button("What's New…") { SettingsWindow.shared.showWhatsNew() }
+            }
+        } header: {
+            Text("Version")
+        } footer: {
+            Caption("The App Store keeps HabitLens up to date.")
+        }
+        #else
         Section {
             Picker("When an update is available", selection: $updater.policy) {
                 ForEach(UpdatePolicy.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -66,6 +77,7 @@ struct SyncUpdateSections: View {
             Caption(updateFooter)
         }
         .onAppear { updater.refreshNotificationStatus() }
+        #endif
     }
 
     private var updateFooter: String {

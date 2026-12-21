@@ -66,6 +66,11 @@ final class AutoUpdater: NSObject, ObservableObject, UNUserNotificationCenterDel
         UNUserNotificationCenter.current().setNotificationCategories([
             UNNotificationCategory(identifier: Self.category, actions: [install], intentIdentifiers: []),
         ])
+        #if APPSTORE
+        // The App Store updates this build; What's New still notes the launch.
+        WhatsNew.shared.noteLaunch(newInstall: newInstall, autoInstalledFrom: nil)
+        return
+        #endif
         if policy != .off { requestNotificationPermission() }
         // Before the automatic-update record is read.
         WhatsNew.shared.noteLaunch(newInstall: newInstall,

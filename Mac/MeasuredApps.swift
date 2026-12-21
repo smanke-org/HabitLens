@@ -37,7 +37,7 @@ final class MeasuredApps {
     private let defaults = UserDefaults.standard
 
     private init() {
-        for app in HabitApp.known where app.isMeasured && !app.isSitesCount && !app.isMeeting { locations[app] = resolve(app) }
+        for app in HabitApp.known where app.isMeasuredHere && !app.isSitesCount && !app.isMeeting { locations[app] = resolve(app) }
         for app in Self.browsers { sitesSeen[app] = countsSites(app) }
     }
 
@@ -55,7 +55,7 @@ final class MeasuredApps {
     /// websites drops the record it sent under the old key and counts again.
     /// Reads the chosen files again (the agent does, after the window app changes them).
     func reloadLocations() {
-        for app in HabitApp.known where app.isMeasured && !app.isSitesCount && !app.isMeeting { locations[app] = resolve(app) }
+        for app in HabitApp.known where app.isMeasuredHere && !app.isSitesCount && !app.isMeeting { locations[app] = resolve(app) }
     }
 
     func reloadSyncedChoices() {
@@ -197,7 +197,7 @@ final class MeasuredApps {
     }
 
     func refresh(only: HabitApp? = nil) async {
-        for app in HabitApp.known where app.isMeasured && !app.isSitesCount && !app.isMeeting && (only == nil || only == app) {
+        for app in HabitApp.known where app.isMeasuredHere && !app.isSitesCount && !app.isMeeting && (only == nil || only == app) {
             let urls = locations[app] ?? []
             guard !urls.isEmpty else { continue }
             if status[app] == nil { status[app] = Status(counting: true) }

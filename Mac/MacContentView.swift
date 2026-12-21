@@ -20,7 +20,7 @@ struct MacContentView: View {
                 .frame(width: 200)
                 Spacer()
                 Button { SettingsWindow.shared.show(tab: "Apps") } label: { Label("Add Apps…", systemImage: "plus") }
-                    .help("Count Scrivener, Chrome, Safari, Messages and Cotypist, or time any other app")
+                    .help("Count apps like Scrivener, Chrome and Cotypist, or time any other app")
                 if model.snapshot.isSample {
                     Text("Sample data").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                 }
