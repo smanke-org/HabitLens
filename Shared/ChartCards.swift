@@ -56,9 +56,14 @@ struct ChartCard: Codable, Identifiable, Hashable {
     static let ranges: [(days: Int, name: String)] = [(30, "30 days"), (91, "3 months"), (182, "6 months"), (365, "1 year")]
 }
 
-/// The cards, kept in the App Group so the iPhone app and the Mac app each keep their own list.
+/// The cards, kept in the App Group and synced through iCloud, so every Mac and iPhone shows
+/// the same charts set the same way. The newest change wins.
 enum ChartCardStore {
     static let key = "charts.cards"
+    static let updatedKey = "charts.cards.updated"
+    static let cloudApp = "settings.charts"
+    /// Posted on the main queue when cards arrive from another device.
+    static let changedRemotely = Notification.Name("HabitLens.chartCardsChangedRemotely")
 
     static func load() -> [ChartCard] {
         if let data = HabitStore.defaults.data(forKey: key), let cards = try? JSONDecoder().decode([ChartCard].self, from: data) {
@@ -71,7 +76,22 @@ enum ChartCardStore {
     }
 
     static func save(_ cards: [ChartCard]) {
-        HabitStore.defaults.set(try? JSONEncoder().encode(cards), forKey: key)
+        guard let data = try? JSONEncoder().encode(cards), data != HabitStore.defaults.data(forKey: key) else { return }
+        HabitStore.defaults.set(data, forKey: key)
+        HabitStore.defaults.set(Date.now, forKey: updatedKey)
+        #if !WIDGET_EXTENSION
+        if HabitCloud.isEnabled { Task { await HabitCloud.shared.saveChartCards(data) } }
+        #endif
+    }
+
+    /// Cards from iCloud: taken when they're newer than this device's last change.
+    static func applyFromCloud(_ data: Data, updated: Date) {
+        let local = HabitStore.defaults.object(forKey: updatedKey) as? Date ?? .distantPast
+        guard updated > local.addingTimeInterval(1), data != HabitStore.defaults.data(forKey: key),
+              (try? JSONDecoder().decode([ChartCard].self, from: data)) != nil else { return }
+        HabitStore.defaults.set(data, forKey: key)
+        HabitStore.defaults.set(updated, forKey: updatedKey)
+        DispatchQueue.main.async { NotificationCenter.default.post(name: changedRemotely, object: nil) }
     }
 }
 
@@ -105,6 +125,10 @@ struct ChartsSection: View {
             }
         }
         .onChange(of: cards) { _, new in ChartCardStore.save(new) }
+        .onReceive(NotificationCenter.default.publisher(for: ChartCardStore.changedRemotely)) { _ in
+            let fresh = ChartCardStore.load()
+            if fresh != cards { cards = fresh }
+        }
     }
 
     private func add(_ kind: ChartKind) {

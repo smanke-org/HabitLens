@@ -22,7 +22,7 @@ final class AppleMusicSource {
         didSet {
             guard enabled != oldValue else { return }
             UserDefaults.standard.set(enabled, forKey: Self.enabledKey)
-            if enabled { start() } else { timer?.invalidate(); timer = nil }
+            if enabled { Task { await refresh() } }
         }
     }
     private(set) var counting = false
@@ -33,9 +33,9 @@ final class AppleMusicSource {
     private(set) var daysOfHistory = 0
     @ObservationIgnored private var timer: Timer?
 
-    /// Counts at launch and every 10 minutes, when it's turned on.
+    /// Counts at launch and every 10 minutes, when it's turned on. The timer always runs, so
+    /// the background agent notices when the app turns counting on.
     func start() {
-        guard enabled else { return }
         Task { await refresh() }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { _ in
@@ -44,7 +44,9 @@ final class AppleMusicSource {
     }
 
     func refresh() async {
+        enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
         guard enabled, !counting else { return }
+        Diagnostics.note("Apple Music: reading the library")
         counting = true
         defer { counting = false }
         let result = await Task.detached(priority: .utility) { Result { try MusicLog.update() } }.value

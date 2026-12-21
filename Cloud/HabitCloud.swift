@@ -24,7 +24,12 @@ actor HabitCloud {
                 let changes = try await database.recordZoneChanges(inZoneWith: HabitRecord.zoneID, since: token)
                 for (_, result) in changes.modificationResultsByID {
                     guard case .success(let mod) = result,
-                          let fields = HabitRecord.read(mod.record),
+                          let fields = HabitRecord.read(mod.record) else { continue }
+                    if fields.app == ChartCardStore.cloudApp {
+                        if let json = fields.appName { ChartCardStore.applyFromCloud(Data(json.utf8), updated: fields.updated) }
+                        continue
+                    }
+                    guard
                           case let app = HabitApp(rawValue: fields.app),
                           HabitApp.known.contains(app) || (app.isNamed && fields.appName != nil) else { continue }
                     if let name = fields.appName { TimeInFront.register(app.rawValue, name: name) }
@@ -38,6 +43,21 @@ actor HabitCloud {
             return [] // no Mac has published yet
         }
         return out
+    }
+
+    /// Saves the chart cards for the other devices. They travel in a DailyCounts record (with
+    /// the cards' JSON in its encrypted appName field), which the production schema already
+    /// has; the counts readers skip it because "settings.charts" isn't an app.
+    func saveChartCards(_ data: Data) async {
+        guard let json = String(data: data, encoding: .utf8) else { return }
+        let id = CKRecord.ID(recordName: "settings_charts", zoneID: HabitRecord.zoneID)
+        do {
+            let record = (try? await database.record(for: id)) ?? CKRecord(recordType: HabitRecord.recordType, recordID: id)
+            try HabitRecord.fill(record, app: ChartCardStore.cloudApp, deviceID: "settings", deviceName: "settings", days: [:], appName: json)
+            _ = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+        } catch let error as CKError where error.code == .zoneNotFound {
+            _ = try? await database.modifyRecordZones(saving: [CKRecordZone(zoneID: HabitRecord.zoneID)], deleting: [])
+        } catch {}
     }
 
     /// A silent push whenever any Mac publishes, so the widget updates within minutes.
