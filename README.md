@@ -23,6 +23,7 @@ HabitLens for Mac also measures apps that can't send their own counts. Turn them
 | FluidVoice | words you dictate |
 | Zoom, Microsoft Teams | minutes in meetings (while the app has the microphone open) |
 | Audible | minutes listened and books finished (sign in on Amazon's page) |
+| Apple Music | minutes listened, songs played and different artists heard (from the Music library on the Mac) |
 | Any other app | minutes in front while you use the Mac (not minutes open), the only thing HabitLens can see of it |
 
 **Why:** each app already keeps its own Activity report, but you only see it when you open that app. HabitLens puts all of them on your Home Screen and desktop, so you can see at a glance which tools you really use and how your habits change over weeks and months.
@@ -50,10 +51,11 @@ HabitLens shows counts from these apps, as of these versions: TextLens 1.2.7, Pa
 - **Heat-map widgets** for the iPhone Home Screen and the Mac desktop in small, medium and large sizes, plus iPhone Lock Screen widgets.
 - **Chart widgets:** the Habit Chart widget shows any of the charts (where your days go, how your mix changed, streaks, this year vs last year and more) for the app, range and device you pick, in medium, large and extra-large sizes.
 - **One app or all of them, one device or all of them:** choose an app and a device in the widget or the app, or see everything added up.
-- **Charts you choose:** below the widgets, each chart card picks its own type, app and range: where your days go, how your mix changed, every app at a glance, this year vs last year, your week per app, streaks, what goes together, trends and more.
+- **Charts you choose:** below the widgets, each chart card picks its own type, app and range: where your days go, how your mix changed, every app at a glance, this year vs last year, your week per app, streaks, what goes together, trends and more. Your charts and their settings sync between your Macs and iPhone through iCloud.
 - **Private by design:** only the numbers per day and each Mac's name go to your own iCloud, in encrypted fields. What you pasted, captured, typed, browsed, wrote or said never leaves the Mac.
 - **Counts from your iPhone too:** the iPhone app can count your steps (Health, kept on the iPhone: health data never goes to iCloud), timed calendar events, photos you take and reminders you complete, with their history. A "Log to HabitLens" Shortcuts action and a + button count anything else, such as water or how often you open an app.
-- **Count more apps:** Add Apps… in HabitLens for Mac reads Scrivener, Chrome, Safari, Messages, Cotypist and FluidVoice from their own files (with history), counts Zoom and Teams meetings, and times any other app you pick. Timed apps always show "min in front" with a clock, so time is never mistaken for work done.
+- **Count more apps:** Add Apps… in HabitLens for Mac reads Scrivener, Chrome, Safari, Messages, Cotypist and FluidVoice from their own files (with history), counts Zoom and Teams meetings, counts Apple Music listening from your Music library, and times any other app you pick. Timed apps always show "min in front" with a clock, so time is never mistaken for work done.
+- **Apple Music:** turn it on in Settings › Apps to count minutes listened, songs played and different artists heard each day. HabitLens reads play counts from the Music library every 10 minutes and counts each new play on the day it sees it; songs played on your iPhone count once they reach the Mac through iCloud Music Library. Days before you turn it on show only each song's last play, so they're lower than what you really listened to.
 - **Turn it off per app:** each Mac app has a "Show in HabitLens on iPhone" switch in its Settings.
 - **Updates itself:** HabitLens for Mac checks for new versions as often as you choose (daily at first) and installs them automatically when your Mac isn't in use, asks first, or never checks. Check for Updates… is in the HabitLens menu.
 - **Settings sync:** turn on "Sync settings with your other Macs" in Settings › General to keep the appearance, where HabitLens shows (Dock, menu bar, both or neither), asking before quitting, the update choices, the seconds saved per action, pages or websites for each browser and which meeting apps count the same on every Mac.
@@ -68,7 +70,7 @@ The code a Mac app needs to send its counts is in [`MacPublisher/`](MacPublisher
 
 **Updates:** HabitLens for Mac reads the latest release of `smanke-org/HabitLens` from GitHub, downloads `HabitLens.dmg`, and installs it only if it is signed with the same Developer ID and notarized. An automatic install waits until HabitLens isn't counting, no app is presenting, and the Mac has been idle for 2 minutes. To replace itself in Applications the Mac app isn't sandboxed (1.0.0 was; its settings are brought over on first launch, and 1.0.0 itself has to be updated by downloading the new version once). The widget stays sandboxed.
 
-**Settings sync:** with sync on, the synced settings go to `iCloud Drive/HabitLens/Settings.plist`, last change wins. The files each Mac reads, the apps it times, and every count stay on that Mac.
+**Settings sync:** with sync on, the synced settings go to `iCloud Drive/HabitLens/Settings.plist`, last change wins. The files each Mac reads, the apps it times, and every count stay on that Mac. Chart cards sync separately, as one `settings_charts` record in the `Habits` zone (encrypted), newest change wins.
 
 ## Build
 
