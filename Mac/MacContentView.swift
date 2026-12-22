@@ -32,24 +32,10 @@ struct MacContentView: View {
                 .disabled(model.isRefreshing)
             }
 
-            HStack(alignment: .top, spacing: 18) {
-                MacWidgetFrame(width: 344, height: 344) { HabitWidgetContent(data: data, size: .large) }
-                VStack(alignment: .leading, spacing: 18) {
-                    MacWidgetFrame(width: 344, height: 160) { HabitWidgetContent(data: data, size: .medium) }
-                    HStack(alignment: .top, spacing: 18) {
-                        MacWidgetFrame(width: 160, height: 160) { HabitWidgetContent(data: data, size: .small) }
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Add the widget").font(.headline)
-                            Text("Right-click the desktop and choose Edit Widgets…, then search for HabitLens. Each widget can show all apps or one, and all devices or one.")
-                                .font(.callout).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(width: 166, alignment: .leading)
-                    }
-                }
+            // The previews take the top left; charts fill any columns beside them, then the rest.
+            ChartsSection(snapshot: model.snapshot, deviceID: model.deviceID, leadWidth: 344 + 18 + 344) {
+                widgetPreviews(data)
             }
-
-            ChartsSection(snapshot: model.snapshot, deviceID: model.deviceID)
 
             HStack {
                 Text(model.status).font(.footnote).foregroundStyle(.secondary)
@@ -64,6 +50,27 @@ struct MacContentView: View {
         .scrollIndicators(.automatic)
         .contentMargins(.trailing, 4, for: .scrollIndicators)
         .frame(minWidth: 770, idealWidth: 770, minHeight: 480, idealHeight: 860)
+    }
+
+    private func widgetPreviews(_ data: WidgetData) -> some View {
+        HStack(alignment: .top, spacing: 18) {
+            MacWidgetFrame(width: 344, height: 344) { HabitWidgetContent(data: data, size: .large) }
+            VStack(alignment: .leading, spacing: 18) {
+                MacWidgetFrame(width: 344, height: 160) { HabitWidgetContent(data: data, size: .medium) }
+                HStack(alignment: .top, spacing: 18) {
+                    MacWidgetFrame(width: 160, height: 160) { HabitWidgetContent(data: data, size: .small) }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Add the widget").font(.headline)
+                        Text("Right-click the desktop and choose Edit Widgets…, then search for HabitLens. Each widget can show all apps or one, and all devices or one.")
+                            .font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(width: 166, alignment: .leading)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, 6)
     }
 }
 

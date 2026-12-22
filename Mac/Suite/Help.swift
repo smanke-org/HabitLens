@@ -51,7 +51,7 @@ enum Help {
             .text("The window shows the widget in every size. Choose an app and a device at the top, or see everything added up. Refresh fetches the latest counts from iCloud; HabitLens also does that each time it opens."),
             .heading("Charts"),
             .text("Below the widgets, each chart card picks its own chart: click its title for the type (where your days go, how your mix changed, every app at a glance, this year vs last year, your week per app, streaks, what goes together, and more) and the time range, and use the menu beside it for the app. Add Chart adds a card; Remove Chart is in the title menu."),
-            .text("The cards fill as many columns as the window has room for, so a full-screen window shows more at once. Drag a card to move it, or use Move in its title menu. Wide (in the same menu) makes a card span two columns. The order and widths sync to your other Macs and iPhone with the charts."),
+            .text("The cards fill as many columns as the window has room for, so a full-screen window shows more at once. In a wide window they start beside the widget previews. Drag a card to move it, or use Move in its title menu. Wide (in the same menu) makes a card span two columns. The order and widths sync to your other Macs and iPhone with the charts."),
             .heading("Add the widget"),
             .text("Right-click the desktop and choose Edit Widgets…, then search for HabitLens. Each widget can show all apps or one, and all devices or one: right-click a widget and choose Edit to pick."),
             .tip("\"Sample data\" at the top means no Mac has sent counts yet. Each app that sends counts has a \"Show in HabitLens on iPhone\" switch in its own Settings."),

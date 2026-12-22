@@ -4,26 +4,37 @@ struct ContentView: View {
     @Environment(AppModel.self) private var model
     @State private var showingSettings = false
     @State private var showingPhone = false
+    /// The chart cards, for the jump bar's Charts menu.
+    @State private var charts: [ChartCard] = []
+    @AppStorage("phone.last30Collapsed") private var last30Collapsed = false
 
     var body: some View {
         @Bindable var model = model
         NavigationStack {
             ScrollViewReader { proxy in
+            // Above the page, not a safe-area inset of it: as an inset the bar sometimes came up blank.
+            VStack(spacing: 0) {
+            jumpBar(proxy)
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    filters
+                    filters.id("top")
                     statsRow
-                    yearCard
+                    yearCard.id("year")
                     if let day = model.selected { DayCard(date: day) }
-                    rhythmCard
+                    rhythmCard.id("rhythm")
                     appsCard.id("apps")
-                    ChartsSection(snapshot: model.snapshot, deviceID: model.deviceID).id("charts")
+                    ChartsSection(snapshot: model.snapshot, deviceID: model.deviceID, onCards: { charts = $0 }).id("charts")
                     widgetsCard.id("widgets")
                     if !model.status.isEmpty && !CommandLine.arguments.contains("-shot") {
                         Text(model.status).font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 .padding()
+                // Exactly the screen's width: one part that's too wide can't widen the whole page.
+                .containerRelativeFrame(.horizontal, alignment: .leading)
+            }
+            // Room between the bar and the part it jumped to.
+            .safeAreaPadding(.top, 8)
             }
             .onAppear {
                 #if DEBUG
@@ -39,8 +50,10 @@ struct ContentView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("HabitLens")
+            // The jump bar sits right under the title, and a large title would hide behind it.
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { showingPhone = true } label: { Image(systemName: "iphone") }
                         .accessibilityLabel("Count on this iPhone")
                     Button { showingSettings = true } label: { Image(systemName: "slider.horizontal.3") }
@@ -51,6 +64,39 @@ struct ContentView: View {
             .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(isPresented: $showingPhone, onDismiss: { Task { await model.refresh() } }) { PhoneSourcesView() }
         }
+    }
+
+    // MARK: Jump bar
+
+    /// The page's contents, always in reach under the title: tap a part to go to it.
+    private func jumpBar(_ proxy: ScrollViewProxy) -> some View {
+        func jump(_ id: some Hashable) { withAnimation(.snappy) { proxy.scrollTo(id, anchor: .top) } }
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 5) {
+                Button { jump("top") } label: { JumpChip(text: "", symbol: "arrow.up") }.accessibilityLabel("Top")
+                Button { jump("year") } label: { JumpChip(text: "52 weeks") }
+                Button { jump("rhythm") } label: { JumpChip(text: "Rhythm") }
+                Button { jump("apps") } label: { JumpChip(text: "30 days") }
+                Menu {
+                    Button("All Charts") { jump("charts") }
+                    Divider()
+                    ForEach(charts) { card in
+                        Button { jump(card.id) } label: { Label(chartName(card), systemImage: card.kind.symbol) }
+                    }
+                } label: { JumpChip(text: "Charts", isMenu: true) }
+                .menuOrder(.fixed)
+                Button { jump("widgets") } label: { JumpChip(text: "Widgets") }
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal).padding(.vertical, 8)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The chart's name, with its app when it's set to one, to tell two of a kind apart.
+    private func chartName(_ card: ChartCard) -> String {
+        guard !card.kind.alwaysAllApps, let app = card.app.map(HabitApp.init(rawValue:)) else { return card.kind.name }
+        return "\(card.kind.name): \(app.name)"
     }
 
     // MARK: Filters
@@ -105,8 +151,17 @@ struct ContentView: View {
                 .frame(width: 52 * 14 + 51 * 3, height: 7 * 14 + 6 * 3)
             }
             .defaultScrollAnchor(.trailing)
-            if model.app == nil { AppLegend(font: .caption2).padding(.top, 4) }
+            if model.app == nil { AppLegend(apps: legendApps, font: .caption2).padding(.top, 4) }
         }
+    }
+
+    /// The apps with counts in the heat map, the ones used on the most days first.
+    private var legendApps: [HabitApp] {
+        model.snapshot.activeApps
+            .map { ($0, model.snapshot.days(app: $0, deviceID: model.deviceID).activeDays(in: 364)) }
+            .filter { $0.1 > 0 }
+            .sorted { $0.1 > $1.1 }
+            .map(\.0)
     }
 
     // MARK: Rhythm
@@ -132,7 +187,7 @@ struct ContentView: View {
 
     private var appsCard: some View {
         let totals = model.snapshot.days(deviceID: model.deviceID).appTotals(days: 30)
-        return Card(title: "Last 30 days", trailing: nil) {
+        return Card(title: "Last 30 days", trailing: nil, collapsed: $last30Collapsed) {
             ForEach(HabitApp.alphabetical) { app in
                 let n = totals[app] ?? 0
                 HStack {
@@ -212,20 +267,57 @@ struct DayCard: View {
 struct Card<Content: View>: View {
     var title: String
     var trailing: String?
+    /// Set for a card that folds away: its title row then opens and closes it.
+    var collapsed: Binding<Bool>? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(title).font(.headline)
-                Spacer()
-                if let trailing { Text(trailing).font(.caption).foregroundStyle(.secondary) }
+            if let collapsed {
+                Button { withAnimation(.snappy) { collapsed.wrappedValue.toggle() } } label: {
+                    HStack {
+                        header
+                        Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(collapsed.wrappedValue ? -90 : 0))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(collapsed.wrappedValue ? "Collapsed" : "Expanded")
+            } else {
+                HStack { header }
             }
-            content
+            if collapsed?.wrappedValue != true { content }
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+    }
+
+    @ViewBuilder
+    private var header: some View {
+        Text(title).font(.headline)
+        Spacer()
+        if let trailing { Text(trailing).font(.caption).foregroundStyle(.secondary) }
+    }
+}
+
+/// One part of the page in the jump bar.
+struct JumpChip: View {
+    var text: String
+    var symbol: String? = nil
+    var isMenu = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let symbol { Image(systemName: symbol).font(.footnote.weight(.bold)) }
+            if !text.isEmpty { Text(text).font(.footnote.weight(.semibold)) }
+            if isMenu { Image(systemName: "chevron.down").font(.caption2.weight(.bold)) }
+        }
+        .foregroundStyle(Color.accentColor)
+        .padding(.horizontal, 9).padding(.vertical, 6)
+        .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+        .contentShape(Capsule())
     }
 }
 
@@ -240,7 +332,7 @@ struct StatCard: View {
             Image(systemName: symbol).foregroundStyle(tint).font(.footnote.weight(.bold))
             Text(value).font(.system(.title3, design: .rounded).weight(.bold)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Text(caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)

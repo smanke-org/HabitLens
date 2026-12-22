@@ -116,18 +116,62 @@ struct WeekdayStrip: View {
 }
 
 /// Small colored dots naming the apps, for the large widget and the app.
+///
+/// The names wrap onto as many lines as they need. (In a single row they can't get narrower than
+/// their dots, so with enough apps the row made the whole iPhone page wider than the screen.)
 struct AppLegend: View {
-    var apps: [HabitApp] = HabitApp.allCases
+    var apps: [HabitApp]
     var font: Font = .system(size: 9, weight: .medium)
+    /// How many apps show before "+ N more".
+    var limit = 10
+    @State private var showingAll = false
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(apps) { app in
-                HStack(spacing: 3) {
+        // Hiding a single app behind "+ 1 more" would save nothing.
+        let collapses = apps.count > limit + 1
+        FlowLayout(spacing: 10, lineSpacing: 5) {
+            ForEach(collapses && !showingAll ? Array(apps.prefix(limit)) : apps) { app in
+                HStack(spacing: 4) {
                     Circle().fill(app.color).frame(width: 6, height: 6)
                     Text(app.name).font(font).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
+            if collapses {
+                Button(showingAll ? "Show fewer" : "+ \(apps.count - limit) more") {
+                    withAnimation(.snappy) { showingAll.toggle() }
+                }
+                .font(font).buttonStyle(.borderless)
+            }
+        }
+    }
+}
+
+/// Views in reading order, wrapping to a new line when the next one doesn't fit.
+struct FlowLayout: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = place(subviews, width: proposal.width ?? .infinity)
+        return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, place(subviews, width: bounds.width)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                          proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func place(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+        var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0
+        return subviews.map { subview in
+            var size = subview.sizeThatFits(.unspecified)
+            size.width = min(size.width, width)
+            // Half a point of slack: the width that was measured comes back rounded.
+            if x > 0, x + size.width > width + 0.5 { x = 0; y += lineHeight + lineSpacing; lineHeight = 0 }
+            defer { x += size.width + spacing; lineHeight = max(lineHeight, size.height) }
+            return CGRect(origin: CGPoint(x: x, y: y), size: size)
         }
     }
 }

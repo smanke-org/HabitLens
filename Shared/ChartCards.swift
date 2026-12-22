@@ -131,13 +131,21 @@ enum ChartCardStore {
 
 /// The Charts page: cards packed into as many columns as fit (each card drops into the shortest
 /// column), in the user's order. Drag a card to move it; the order syncs like the cards do.
-struct ChartsSection: View {
+///
+/// `lead` (the Mac's widget previews) sits at the top left. When the page has columns to spare
+/// beside it, the Charts heading and the first cards go there; otherwise they start below it.
+struct ChartsSection<Lead: View>: View {
     var snapshot: HabitSnapshot
     var deviceID: String?
+    /// The width `lead` needs.
+    var leadWidth: CGFloat = 0
+    /// Told the cards at first and on every change (the iPhone's jump bar lists them).
+    var onCards: ([ChartCard]) -> Void = { _ in }
+    @ViewBuilder var lead: Lead
     /// The narrowest a column may get before the page uses one column fewer.
     var minColumnWidth: CGFloat = 340
-    static let spacing: CGFloat = 12
-    static let maxColumns = 6
+    private let spacing: CGFloat = 12
+    private let maxColumns = 6
     @State private var cards = ChartCardStore.load()
     @State private var width: CGFloat = 0
     @State private var dragging: UUID?
@@ -145,11 +153,12 @@ struct ChartsSection: View {
 
     private var columns: Int {
         guard width > 0 else { return 1 }
-        return min(Self.maxColumns, max(1, Int((width + Self.spacing) / (minColumnWidth + Self.spacing))))
+        return min(maxColumns, max(1, Int((width + spacing) / (minColumnWidth + spacing))))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        MasonryLayout(columns: columns, spacing: spacing, leadWidth: leadWidth) {
+            lead.layoutValue(key: MasonryRole.self, value: .lead)
             HStack {
                 Text("Charts").font(.title3.weight(.semibold))
                 Spacer()
@@ -162,26 +171,27 @@ struct ChartsSection: View {
                 }
                 .fixedSize()
             }
-            MasonryLayout(columns: columns, spacing: Self.spacing) {
-                ForEach($cards) { $card in
-                    let index = cards.firstIndex { $0.id == card.id } ?? 0
-                    ChartCardView(card: $card, snapshot: snapshot, deviceID: deviceID, columns: columns,
-                                  position: (index, cards.count), onMove: { move(card.id, to: $0) }) {
-                        withAnimation(.snappy) { cards.removeAll { $0.id == card.id } }
-                    }
-                    .layoutValue(key: WideCard.self, value: card.wide)
-                    .opacity(dragging == card.id ? 0.4 : 1)
-                    .onDrag {
-                        dragging = card.id
-                        return NSItemProvider(object: card.id.uuidString as NSString)
-                    }
-                    .onDrop(of: [.text], delegate: CardDropDelegate(target: card.id, dragging: $dragging) { move($0, to: index) })
+            .layoutValue(key: MasonryRole.self, value: .header)
+            ForEach($cards) { $card in
+                let index = cards.firstIndex { $0.id == card.id } ?? 0
+                ChartCardView(card: $card, snapshot: snapshot, deviceID: deviceID, columns: columns,
+                              position: (index, cards.count), onMove: { move(card.id, to: $0) }) {
+                    withAnimation(.snappy) { cards.removeAll { $0.id == card.id } }
                 }
+                .id(card.id)
+                .layoutValue(key: MasonryRole.self, value: card.wide ? .wideCard : .card)
+                .opacity(dragging == card.id ? 0.4 : 1)
+                .onDrag {
+                    dragging = card.id
+                    return NSItemProvider(object: card.id.uuidString as NSString)
+                }
+                .onDrop(of: [.text], delegate: CardDropDelegate(target: card.id, dragging: $dragging) { move($0, to: index) })
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            // A drop on the gaps between cards (or a drag that ends anywhere in the page) still ends the drag.
-            .onDrop(of: [.text], isTargeted: nil) { _ in dragging = nil; return true }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        // A drop on the gaps between cards (or a drag that ends anywhere in the page) still ends the drag.
+        .onDrop(of: [.text], isTargeted: nil) { _ in dragging = nil; return true }
+        .onChange(of: cards, initial: true) { _, new in onCards(new) }
         .onChange(of: cards) { _, new in
             // Saved here at once; sent to iCloud once a drag or a run of changes settles.
             guard ChartCardStore.saveLocal(new) else { return }
@@ -225,16 +235,26 @@ struct ChartsSection: View {
     }
 }
 
-/// Marks a card that spans two columns in `MasonryLayout`.
-struct WideCard: LayoutValueKey {
-    static let defaultValue = false
+extension ChartsSection where Lead == EmptyView {
+    init(snapshot: HabitSnapshot, deviceID: String?, onCards: @escaping ([ChartCard]) -> Void = { _ in }) {
+        self.init(snapshot: snapshot, deviceID: deviceID, leadWidth: 0, onCards: onCards) { EmptyView() }
+    }
+}
+
+/// What a view is in `MasonryLayout`. A wide card spans two columns.
+enum MasonryRole: LayoutValueKey {
+    case lead, header, card, wideCard
+    static let defaultValue = MasonryRole.card
 }
 
 /// Cards in `columns` equal columns, in order, each going where it sits highest: the shortest
 /// column, or for a wide card the pair of neighboring columns whose taller one is shortest.
+/// A lead view comes first, over as many columns as it needs; the header and cards then use the
+/// columns left beside it, or start below it when there are none.
 struct MasonryLayout: Layout {
     var columns: Int
     var spacing: CGFloat
+    var leadWidth: CGFloat = 0
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 720
@@ -253,18 +273,37 @@ struct MasonryLayout: Layout {
         let n = max(1, columns)
         let column = max(0, (width - spacing * CGFloat(n - 1)) / CGFloat(n))
         var heights = Array(repeating: CGFloat(0), count: n)
-        return subviews.map { subview in
-            let span = subview[WideCard.self] && n > 1 ? 2 : 1
-            var best = 0, bestTop = CGFloat.infinity
-            for start in 0...(n - span) {
-                let top = heights[start..<(start + span)].max() ?? 0
-                if top < bestTop - 0.5 { best = start; bestTop = top }
-            }
-            let w = column * CGFloat(span) + spacing * CGFloat(span - 1)
-            let h = subview.sizeThatFits(ProposedViewSize(width: w, height: nil)).height
-            for i in best..<(best + span) { heights[i] = bestTop + h + spacing }
-            return CGRect(x: CGFloat(best) * (column + spacing), y: bestTop, width: w, height: h)
+        func spanWidth(of span: Int) -> CGFloat { column * CGFloat(span) + spacing * CGFloat(span - 1) }
+        func height(_ subview: LayoutSubview, _ width: CGFloat) -> CGFloat {
+            subview.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
         }
+        var leadSpan = 0
+        var frames: [CGRect] = []
+        for subview in subviews {
+            let role: MasonryRole = subview[MasonryRole.self]
+            var start = 0, span = 1
+            switch role {
+            case .lead:
+                leadSpan = (1...n).first { spanWidth(of: $0) >= leadWidth } ?? n
+                span = leadSpan
+            case .header:
+                start = leadSpan < n ? leadSpan : 0
+                span = n - start
+            case .card, .wideCard:
+                span = role == .wideCard && n > 1 ? 2 : 1
+                var bestTop = CGFloat.infinity
+                for candidate in 0...(n - span) {
+                    let top: CGFloat = heights[candidate..<(candidate + span)].max() ?? 0
+                    if top < bestTop - 0.5 { start = candidate; bestTop = top }
+                }
+            }
+            let top: CGFloat = heights[start..<(start + span)].max() ?? 0
+            let w = spanWidth(of: span)
+            let h = height(subview, w)
+            for i in start..<(start + span) { heights[i] = top + h + spacing }
+            frames.append(CGRect(x: CGFloat(start) * (column + spacing), y: top, width: w, height: h))
+        }
+        return frames
     }
 }
 
@@ -291,6 +330,24 @@ extension HabitSnapshot {
     /// Apps with any counts, by name.
     var activeApps: [HabitApp] {
         Set(devices.filter { !$0.days.isEmpty }.map(\.app)).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+}
+
+/// A chart's legend that wraps to the card's width (the built-in one ran past the card's edge
+/// when the names were long).
+struct SeriesLegend: View {
+    var series: [(String, Color)]
+
+    var body: some View {
+        FlowLayout(spacing: 10, lineSpacing: 4) {
+            ForEach(series, id: \.0) { name, color in
+                HStack(spacing: 4) {
+                    Circle().fill(color).frame(width: 7, height: 7)
+                    // A plain color: inside a chart's legend `.secondary` takes the tint and turns blue.
+                    Text(name).font(.caption2).foregroundStyle(Color.secondary).lineLimit(1)
+                }
+            }
+        }
     }
 }
 
@@ -335,15 +392,16 @@ struct ChartCardView: View {
                     Label(card.kind.name, systemImage: card.kind.symbol).font(.headline)
                 }
                 .menuStyle(.borderlessButton)
+                #if os(macOS)
                 .fixedSize()
+                #else
+                .lineLimit(1).minimumScaleFactor(0.7)
+                #endif
                 .layoutPriority(1)
                 Spacer(minLength: 4)
-                if !card.kind.alwaysAllApps { appMenu(selection: $card.app, allowAll: card.kind.allowsAllApps) }
-                if card.kind == .compare {
-                    Text("vs").font(.caption).foregroundStyle(.secondary)
-                    appMenu(selection: $card.other, allowAll: false)
-                }
+                if !card.kind.alwaysAllApps && !pickersBelow { appPickers }
             }
+            if pickersBelow { HStack(spacing: 6) { appPickers; Spacer(minLength: 0) } }
             chart
                 .frame(minHeight: 160)
             Text(caption).font(.caption).foregroundStyle(.secondary)
@@ -356,6 +414,19 @@ struct ChartCardView: View {
                 if card.app == nil { card.app = snapshot.activeApps.first?.rawValue }
                 if card.other == nil { card.other = snapshot.activeApps.first { $0.rawValue != card.app }?.rawValue }
             }
+        }
+    }
+
+    /// Two app pickers beside the title are wider than a narrow column (or an iPhone), and the
+    /// card then spilled over its neighbor, so they get their own row.
+    private var pickersBelow: Bool { card.kind == .compare }
+
+    @ViewBuilder
+    private var appPickers: some View {
+        appMenu(selection: $card.app, allowAll: card.kind.allowsAllApps)
+        if card.kind == .compare {
+            Text("vs").font(.caption).foregroundStyle(.secondary)
+            appMenu(selection: $card.other, allowAll: false)
         }
     }
 
@@ -540,7 +611,7 @@ struct StackedWeeksChart: View {
                 .foregroundStyle(by: .value("App", p.series))
         }
         .chartForegroundStyleScale(domain: d.series.map(\.0), range: d.series.map(\.1))
-        .chartLegend(position: .bottom, alignment: .leading)
+        .chartLegend(position: .bottom, alignment: .leading) { SeriesLegend(series: d.series) }
         .chartXAxis { AxisMarks(values: .stride(by: .month)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
     }
 }
@@ -784,7 +855,7 @@ struct MixChart: View {
         .chartForegroundStyleScale(domain: d.series.map(\.0), range: d.series.map(\.1))
         .chartYAxis { AxisMarks(values: [0, 0.25, 0.5, 0.75, 1]) { v in AxisGridLine(); AxisValueLabel("\(Int((v.as(Double.self) ?? 0) * 100))%") } }
         .chartXAxis { AxisMarks(values: .stride(by: .month)) { _ in AxisValueLabel(format: .dateTime.month(.narrow)) } }
-        .chartLegend(position: .bottom, alignment: .leading)
+        .chartLegend(position: .bottom, alignment: .leading) { SeriesLegend(series: d.series) }
     }
 }
 

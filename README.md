@@ -36,7 +36,7 @@ HabitLens for Mac also measures apps that can't send their own counts. Turn them
 2. Open HabitLens. It needs macOS 14 or later and your iCloud account.
 3. To add the widget, Control-click the desktop, choose Edit Widgets, and search for HabitLens.
 
-The iPhone app is in App Review for the App Store; until it's out, build it from source (see below).
+Get the iPhone app, free, on the [App Store](https://apps.apple.com/app/id6849910986).
 
 HabitLens shows counts from these apps, as of these versions: TextLens 1.2.7, PasteLens 1.3.4, SnagAnything 1.4.0, ToolHUD 2.2.3, AIAutoComplete 1.2.0, JumpFolder 1.0.9 and M3 Tracker 1.17.1.
 
@@ -51,8 +51,9 @@ HabitLens shows counts from these apps, as of these versions: TextLens 1.2.7, Pa
 - **Heat-map widgets** for the iPhone Home Screen and the Mac desktop in small, medium and large sizes, plus iPhone Lock Screen widgets.
 - **Chart widgets:** the Habit Chart widget shows any of the charts (where your days go, how your mix changed, streaks, this year vs last year and more) for the app, range and device you pick, in medium, large and extra-large sizes.
 - **One app or all of them, one device or all of them:** choose an app and a device in the widget or the app, or see everything added up.
-- **Charts you choose:** below the widgets, each chart card picks its own type, app and range: where your days go, how your mix changed, every app at a glance, this year vs last year, your week per app, streaks, what goes together, trends and more. The cards fill as many columns as the window allows; drag them into any order, or make one wide. Your charts, their order and their settings sync between your Macs and iPhone through iCloud.
+- **Charts you choose:** below the widgets, each chart card picks its own type, app and range: where your days go, how your mix changed, every app at a glance, this year vs last year, your week per app, streaks, what goes together, trends and more. The cards fill as many columns as the window allows, starting beside the widget previews when there is room; drag them into any order, or make one wide. Your charts, their order and their settings sync between your Macs and iPhone through iCloud.
 - **Private by design:** only the numbers per day and each Mac's name go to your own iCloud, in encrypted fields. What you pasted, captured, typed, browsed, wrote or said never leaves the Mac.
+- **Quick to get around on iPhone:** a jump bar under the title goes straight to any part of the page or any one chart, and Last 30 days folds away.
 - **Counts from your iPhone too:** the iPhone app can count your steps (Health, kept on the iPhone: health data never goes to iCloud), timed calendar events, photos you take and reminders you complete, with their history. A "Log to HabitLens" Shortcuts action and a + button count anything else, such as water or how often you open an app.
 - **Count more apps:** Add Apps… in HabitLens for Mac reads Scrivener, Chrome, Safari, Messages, Cotypist and FluidVoice from their own files (with history), counts Zoom and Teams meetings, counts Apple Music listening from your Music library, and times any other app you pick. Timed apps always show "min in front" with a clock, so time is never mistaken for work done.
 - **Apple Music:** turn it on in Settings › Apps to count minutes listened, songs played and different artists heard each day. HabitLens reads play counts from the Music library every 10 minutes and counts each new play on the day it sees it; songs played on your iPhone count once they reach the Mac through iCloud Music Library. Days before you turn it on show only each song's last play, so they're lower than what you really listened to.
