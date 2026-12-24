@@ -60,6 +60,9 @@ struct GeneralSettings: View {
                     .help("A menu bar icon with Open HabitLens, Refresh, Settings and updates.")
                 Toggle("Put in ToolHUD’s menu while ToolHUD is running", isOn: $hub.foldIntoToolHUD)
                     .help("ToolHUD shows this menu as a submenu of its own, and HabitLens’s icon leaves the menu bar until ToolHUD quits.")
+                if !settings.showInDock {
+                    Caption("The Dock icon still shows while a HabitLens window is open, because macOS only gives an app its menus at the top of the screen along with a Dock icon.")
+                }
                 if !settings.showInDock && !settings.showInMenuBar {
                     Caption(AppPresence.hiddenEverywhereNote(appName: "HabitLens", settingsName: "its window"))
                 }

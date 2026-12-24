@@ -39,16 +39,20 @@ enum AppPresence {
         "\(appName) will keep running with no icon, still counting. To get back, open it again from Applications or Spotlight; that opens \(settingsName)."
     }
 
-    /// Sets the activation policy to match `showInDock`. `keepInFront` is a
-    /// window to keep visible when the Dock icon goes away (the settings window
-    /// the change was made from), since leaving the Dock deactivates the app.
+    /// Sets the activation policy to match `showInDock`. With the Dock off, the app still has
+    /// its Dock icon while one of its windows is open: macOS gives an app without one no menu
+    /// bar, so the window would come up with no HabitLens menus. `keepInFront` is a window to
+    /// keep visible if the Dock icon does go away, since leaving the Dock deactivates the app.
     static func applyDock(keepInFront window: NSWindow? = nil) {
-        if showInDock {
+        if showInDock || hasOpenWindow {
             NSApp.setActivationPolicy(.regular)
         } else {
             // Going back to .accessory while the app is active doesn't take if
             // done synchronously; a runloop turn later it does.
             DispatchQueue.main.async {
+                // A window may have opened since (at launch, the main one does), or a dialog
+                // may be up that put the Dock icon there itself and restores it when it ends.
+                guard !showInDock, !hasOpenWindow, NSApp.modalWindow == nil else { return }
                 NSApp.setActivationPolicy(.accessory)
                 guard let window, window.isVisible else { return }
                 // macOS refuses a plain activate once the app has left the Dock.
@@ -56,6 +60,32 @@ enum AppPresence {
                 NSApp.activate(ignoringOtherApps: true)
                 window.makeKey()
             }
+        }
+    }
+
+    /// Call before activating the app to show a window, so its menus come up with it.
+    static func willShowWindow() {
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+    }
+
+    /// Follows windows opening and closing, for `applyDock`. Call once at launch.
+    static func followWindows() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { if hasOpenWindow { willShowWindow() } }
+        }
+        // The closing window still counts as visible until the next runloop turn.
+        center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { applyDock() } }
+        }
+    }
+
+    /// A real window is open: minimized or hidden with ⌘H counts, dialogs and menu bar
+    /// panels don't.
+    private static var hasOpenWindow: Bool {
+        NSApp.windows.contains {
+            $0.styleMask.contains(.titled) && !($0 is NSPanel)
+                && ($0.isVisible || $0.isMiniaturized || NSApp.isHidden)
         }
     }
 

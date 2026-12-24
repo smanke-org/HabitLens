@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppAppearance.start()
         NSApp.mainMenu = makeMainMenu()
         statusItem = StatusItemController(model: model)
+        AppPresence.followWindows()
         AppPresence.applyDock()
         listenForDebugCommands()
 

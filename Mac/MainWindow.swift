@@ -27,6 +27,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
             window.setFrameAutosaveName("HabitLensMain")
             self.window = window
         }
+        AppPresence.willShowWindow()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }

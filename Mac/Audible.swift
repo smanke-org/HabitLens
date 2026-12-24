@@ -369,6 +369,7 @@ final class AudibleSignIn: NSObject, WKNavigationDelegate, NSWindowDelegate {
         w.delegate = self
         w.center()
         window = w
+        AppPresence.willShowWindow()
         NSApp.activate()
         w.makeKeyAndOrderFront(nil)
 
