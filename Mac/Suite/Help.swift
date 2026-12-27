@@ -69,7 +69,7 @@ enum Help {
             .text(HelpText.chooseFolders),
         ] + HelpText.audible + [
             .heading("Apple Music"),
-            .text("Turn on Apple Music to count the minutes you listen, the songs you play and the different artists you hear each day. HabitLens reads play counts from the Music library on this Mac every 10 minutes and counts each new play on the day it sees it. Songs played on your iPhone count once they reach this Mac through iCloud Music Library. Days before you turn it on show only each song's last play, so they're lower than what you really listened to."),
+            .text("Turn on Apple Music to count the minutes you listen, the songs you play and the different artists you hear each day. Every 10 minutes HabitLens checks two places: your Apple Music account's recently played songs, which cover streaming on your iPhone, HomePod and Macs, and the play counts in this Mac's Music library, which cover your own files. A play found in both counts once. Apple doesn't say when a recently played song was played, so it counts on the day HabitLens sees it, and only a short list is kept, so a long time with your Mac asleep can miss some. Use Listening History has to be on in the Music settings of each device. Days before you turn it on show only each song's last play, so they're lower than what you really listened to."),
             .heading("Meetings"),
             .text("Turn on Zoom or Microsoft Teams to count minutes in meetings: the minutes the app has your microphone open, even when it isn't in front. HabitLens never listens; it only checks whether the microphone is in use."),
             .heading("Any other app"),

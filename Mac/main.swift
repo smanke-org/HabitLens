@@ -24,6 +24,41 @@ if CommandLine.arguments.contains("--sandbox-check") {
     dispatchMain()
 }
 
+// `HabitLens --music-check` prints the Apple Music account's recently played songs and quits.
+if CommandLine.arguments.contains("--music-check") {
+    Task.detached {
+        if CommandLine.arguments.contains("--raw") { await RecentlyPlayed.printRaw(); exit(0) }
+        do {
+            let plays = try await RecentlyPlayed.fetch()
+            print("\(plays.count) recently played songs, newest first")
+            for (i, p) in plays.enumerated() { print(i + 1, p.id, "\(p.seconds)s", p.artist, "-", p.title) }
+            exit(0)
+        } catch {
+            print("error: \(error.localizedDescription) (\(error))")
+            exit(1)
+        }
+    }
+    dispatchMain()
+}
+
+// `HabitLens --music-try <AppleMusic.json>` counts from a copy of the log and prints the last
+// days. Updates only that copy; publishes nothing.
+if let i = CommandLine.arguments.firstIndex(of: "--music-try"), CommandLine.arguments.count > i + 1 {
+    let file = URL(fileURLWithPath: CommandLine.arguments[i + 1])
+    Task.detached {
+        do {
+            let asked = Date.now
+            let plays = try await RecentlyPlayed.fetch()
+            let log = try MusicLog.tryOut(file, recent: plays, asked: asked)
+            for day in log.songs.keys.sorted().suffix(12) {
+                print(day, log.songs[day] ?? 0, "songs", (log.seconds[day] ?? 0) / 60, "min", log.artists[day]?.count ?? 0, "artists")
+            }
+            exit(0)
+        } catch { print("error: \(error)"); exit(1) }
+    }
+    dispatchMain()
+}
+
 // `HabitLens --agent`: the background agent launchd starts (Mac/Agent.swift).
 if CommandLine.arguments.contains("--agent") {
     MainActor.assumeIsolated { Agent.run() }

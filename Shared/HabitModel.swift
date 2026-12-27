@@ -34,7 +34,7 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
     /// Audible, read by HabitLens for Mac from Audible's web service.
     static let audible = HabitApp(rawValue: "audible")
     static let audibleBooks = HabitApp(rawValue: "audibleBooks")
-    /// Apple Music, read by HabitLens for Mac from the Music library's play counts.
+    /// Apple Music, read by HabitLens for Mac from the account's recently played songs and the Music library's play counts.
     static let musicMinutes = HabitApp(rawValue: "musicMinutes")
     static let musicSongs = HabitApp(rawValue: "musicSongs")
     static let musicArtists = HabitApp(rawValue: "musicArtists")
@@ -97,7 +97,7 @@ struct HabitApp: RawRepresentable, Hashable, Codable, Identifiable, Sendable {
     /// Read from Audible's web service after the person signs in.
     var isAudible: Bool { self == .audible || self == .audibleBooks }
 
-    /// Read from the Music library's play counts.
+    /// Read from the account's recently played songs and the Music library's play counts.
     var isMusic: Bool { self == .musicMinutes || self == .musicSongs || self == .musicArtists }
 
     /// Counted as minutes in meetings (microphone in use), not from files.

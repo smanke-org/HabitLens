@@ -110,7 +110,7 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         CFBundleIconFile: AppIcon
         HLCloudKitEnabled: true
-        NSAppleMusicUsageDescription: HabitLens reads your Music library's play counts to show how much you listen each day. Nothing leaves your devices except the daily totals, synced through your own iCloud.
+        NSAppleMusicUsageDescription: HabitLens reads your recently played songs and your Music library's play counts to show how much you listen each day. Nothing leaves your devices except the daily totals, synced through your own iCloud.
         NSHumanReadableCopyright: "© 2026 Steve Manke. All rights reserved."
     # Entitlements are plain files (not generated) so the AppStore config can use its own.
     # Mac/HabitLensMac.entitlements: not sandboxed (1.0.0 was): a Developer ID app that installs

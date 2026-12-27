@@ -81,7 +81,7 @@ struct AppsSettings: View {
             } header: {
                 Text("Apple Music")
             } footer: {
-                Text("HabitLens reads play counts from your Music library on this Mac every 10 minutes and counts each new play on the day it sees it. Songs you play on your iPhone count once their plays reach this Mac through iCloud Music Library. Days before you turn this on show only each song's last play, so they're lower than what you really listened to.")
+                Text("Every 10 minutes HabitLens checks two places: your Apple Music account's recently played songs, which cover streaming on your iPhone, HomePod and Macs, and the play counts in this Mac's Music library, which cover your own files. A play found in both counts once. Apple doesn't say when a recently played song was played, so it counts on the day HabitLens sees it, and only a short list is kept, so a long time with your Mac asleep can miss some. Use Listening History has to be on in the Music settings of each device. Days before you turn this on show only each song's last play, so they're lower than what you really listened to.")
                     .foregroundStyle(.secondary)
             }
             Section {
