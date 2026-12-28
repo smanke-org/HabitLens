@@ -1,6 +1,6 @@
 # HabitLens for Mac: App Store Connect listing (draft)
 
-App Store Connect record: https://appstoreconnect.apple.com/apps/6850028311 (Apple ID 6850028311), created 2026-12-20, version 1.1.1.
+App Store Connect record: https://appstoreconnect.apple.com/apps/6850028311 (Apple ID 6850028311), created 2026-12-20, version 1.1.6 (build 19) submitted 2026-12-27 in place of 1.1.1.
 
 The app record is separate from the iPhone app's: the bundle ID stays `com.smanke.HabitLensMac`. The price is free.
 
@@ -72,7 +72,7 @@ Where the counts come from:
 - **Other apps by the same developer** write one encrypted record per day to the user's private CloudKit database. HabitLens only reads them.
 - **Settings › Apps** counts these on the Mac:
   - Words written, from files the user picks in an Open panel (Scrivener, Chrome, Cotypist, FluidVoice).
-  - Apple Music play counts, through the iTunesLibrary framework, after the Media & Apple Music permission.
+  - Apple Music, after the Media & Apple Music permission: play counts in the Mac's library through the iTunesLibrary framework, and the account's recently played songs through MusicKit. Song names stay on the Mac.
   - Meeting minutes. HabitLens reads the CoreAudio property that says whether Zoom or Teams has audio input running. It never records or listens.
   - The minutes an app the user adds is the app in front, from NSWorkspace.
 - **The optional background agent** (Settings › General › Counting) is a launch agent registered with SMAppService. It runs only when the user picks it and stops when they choose another option.
